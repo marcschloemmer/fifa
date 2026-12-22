@@ -15,6 +15,8 @@ interface Props {
   onClick?: () => void
   highlight?: boolean
   layoutId?: string
+  // angezeigte Position, z. B. Slot auf dem Spielfeld; Default: Hauptposition
+  position?: string
 }
 
 const DIMS: Record<CardSize, { w: string; ovr: string; pos: string; name: string; stat: string; meta: string; logo: string }> = {
@@ -54,7 +56,9 @@ function CardBack({ visible }: { visible: boolean }) {
   )
 }
 
-export function PlayerCard({ player, size, imageUrl = null, faceDown = false, onClick, highlight = false, layoutId }: Props) {
+export function PlayerCard({ player, size, imageUrl = null, faceDown = false, onClick, highlight = false, layoutId, position }: Props) {
+  const shownPos = position ?? player.positions[0]
+  const offPos = position !== undefined && !player.positions.some((p) => p === position)
   const reduce = useReducedMotion()
   const d = DIMS[size]
   const logos = useContext(LogoContext)
@@ -83,7 +87,7 @@ export function PlayerCard({ player, size, imageUrl = null, faceDown = false, on
           <div className="relative z-10 flex min-h-0 flex-1">
             <div className="z-10 flex w-[30%] flex-col items-center leading-none">
               <span className={`${d.ovr} font-black tabular-nums`}>{player.overall}</span>
-              <span className={`${d.pos} mt-0.5 font-bold uppercase`}>{player.positions[0]}</span>
+              <span className={`${d.pos} mt-0.5 font-bold uppercase${offPos ? ' text-red-700' : ''}`} title={offPos ? 'Nicht auf Stammposition' : undefined}>{shownPos}</span>
               {!small && <Badge url={flagUrl} title={player.nation} className={`${d.logo} rounded-sm`} />}
               <Badge url={clubUrl} title={player.club} className={d.logo} />
             </div>

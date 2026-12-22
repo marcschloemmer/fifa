@@ -41,6 +41,7 @@ export function Pitch({ formation, lineup, byId, imageTemplate, selectable = [],
                 player={player} size="sm" highlight={glowPlayerId === player.id}
                 imageUrl={imageUrl(imageTemplate, player.id)}
                 layoutId={shared ? `player-${player.id}` : undefined}
+                position={s.position}
               />
             ) : can ? (
               <button
