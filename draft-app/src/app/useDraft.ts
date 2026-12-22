@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Dataset, DatasetIndexEntry, Player } from '../data/types.ts'
 import {
-  apply, chooseFormation, chooseTarget, choosePlayer, createDraft, undo as undoSession,
+  apply, chooseFormation, chooseTarget, choosePlayer, createDraft, rerollOffers, undo as undoSession,
 } from '../draft/engine.ts'
 import type { DraftConfig, DraftSession, DraftState } from '../draft/engine.ts'
 import type { DraftTarget } from '../draft/eligibility.ts'
@@ -27,6 +27,7 @@ export interface DraftApi {
   pickFormation: (id: string) => void
   pickTarget: (t: DraftTarget) => void
   pickPlayer: (id: string) => void
+  reroll: () => void
   undo: () => void
   reset: () => void
   datasetFailed: boolean
@@ -120,6 +121,10 @@ export function useDraft(): DraftApi {
     run((s) => chooseTarget(s, t, dataset.players))
   }, [run, dataset])
   const pickPlayer = useCallback((id: string) => run((s) => choosePlayer(s, id)), [run])
+  const reroll = useCallback(() => {
+    if (!dataset) { setError('Spielerdaten sind noch nicht geladen.'); return }
+    run((s) => rerollOffers(s, dataset.players))
+  }, [run, dataset])
 
   const undo = useCallback(() => {
     const cur = sessionRef.current
@@ -145,6 +150,6 @@ export function useDraft(): DraftApi {
     index, loadError, dataset, datasetLoading, playersById, session, saved, error,
     clearError: () => setError(null), notify: setError,
     datasetFailed, retryDataset,
-    selectEdition, edition: effective, start, resume, discardSaved, pickFormation, pickTarget, pickPlayer, undo, reset,
+    selectEdition, edition: effective, start, resume, discardSaved, pickFormation, pickTarget, pickPlayer, reroll, undo, reset,
   }
 }

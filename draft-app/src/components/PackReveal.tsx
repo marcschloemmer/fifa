@@ -15,6 +15,8 @@ interface Props {
   target: DraftTarget
   imageTemplate: string | null
   onPick: (id: string) => void
+  jokers: number              // übrige Joker des Spielers am Zug
+  onReroll: () => void
 }
 
 const GOLD_COLORS = ['#f5c542', '#fde68a', '#ffffff']
@@ -38,7 +40,7 @@ function targetLabel(t: DraftTarget): string {
   return t.kind === 'slot' ? `Position ${t.position}` : `Bank · ${BENCH_GROUP_LABEL[t.group]}`
 }
 
-export function PackReveal({ offers, target, imageTemplate, onPick }: Props) {
+export function PackReveal({ offers, target, imageTemplate, onPick, jokers, onReroll }: Props) {
   const reduce = !!useReducedMotion()
   const best = offers.reduce((a, b) => (b.overall > a.overall ? b : a), offers[0]!)
   const big = isBigWalkout(best.overall)
@@ -71,6 +73,7 @@ export function PackReveal({ offers, target, imageTemplate, onPick }: Props) {
   const [flash, setFlash] = useState(false)
   const [revealed, setRevealed] = useState(reduce ? offers.length : 0)
   const [chosen, setChosen] = useState<string | null>(null)
+  const [rerolling, setRerolling] = useState(false)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
   const iv = useRef<ReturnType<typeof setInterval> | undefined>(undefined)
   const allRevealed = revealed >= offers.length
@@ -119,15 +122,23 @@ export function PackReveal({ offers, target, imageTemplate, onPick }: Props) {
     timers.current.push(setTimeout(() => { if (presentRef.current) onPick(id) }, reduce ? 0 : PICK_MS))
   }, [chosen, flipRank, revealed, reduce, onPick])
 
+  const canReroll = allRevealed && !chosen && !rerolling && jokers > 0
+  const reroll = useCallback(() => {
+    if (!canReroll) return
+    setRerolling(true)
+    onReroll()
+  }, [canReroll, onReroll])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'j' || e.key === 'J') { reroll(); return }
       if (e.key === ' ') { e.preventDefault(); if (!allRevealed) skip(); return }
       const n = Number(e.key)
       if (n >= 1 && n <= offers.length) pick(display[n - 1]!.id)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [allRevealed, skip, pick, offers.length, display])
+  }, [allRevealed, skip, pick, reroll, offers.length, display])
 
   useEffect(() => () => clearAll(), [])
 
@@ -176,6 +187,11 @@ export function PackReveal({ offers, target, imageTemplate, onPick }: Props) {
         {!allRevealed && (
           <button type="button" onClick={skip} className="rounded-xl border border-white/30 px-6 py-2 font-bold text-white/80 transition hover:bg-white/10">
             Überspringen <span className="text-xs text-white/50">(Leertaste)</span>
+          </button>
+        )}
+        {canReroll && (
+          <button type="button" onClick={reroll} className="rounded-xl border-2 border-gold px-6 py-2 font-black uppercase text-gold transition hover:bg-gold/15">
+            🃏 Joker: neu ziehen ({jokers})
           </button>
         )}
       </div>

@@ -10,6 +10,7 @@ export interface DraftConfig {
   includeWomen: boolean  // Standard false
   benchSize: number      // Standard 7, erlaubt 0–12
   seed: number           // uint32
+  jokers?: number        // Joker pro Teilnehmer, 0–3 (fehlt in alten Sessions = 0)
 }
 export interface Participant {
   id: string
@@ -17,6 +18,7 @@ export interface Participant {
   formationId: string | null
   lineup: Record<string, string>   // slotId -> playerId
   bench: string[]                  // playerIds in Wahlreihenfolge
+  jokersUsed?: number
 }
 export type Phase = 'formation' | 'target' | 'player' | 'finished'
 export interface DraftState {
@@ -48,6 +50,7 @@ export function createDraft(config: DraftConfig, names: string[]): DraftState {
     formationId: null,
     lineup: {},
     bench: [],
+    jokersUsed: 0,
   }))
   const [shuffled, s1] = shuffle(participants, config.seed >>> 0)
   const [offers, s2] = sample(FORMATIONS.map((f) => f.id), OFFER_SIZE, s1)
@@ -105,6 +108,24 @@ export function chooseTarget(state: DraftState, target: DraftTarget, allPlayers:
   )
   if (!match) throw new Error('Diese Position ist nicht verfügbar.')
 
+  const [offers, rng] = drawOffers(state, match, allPlayers, new Set())
+  return { ...state, phase: 'player', target: match, offers, rng }
+}
+
+export function jokersLeft(state: DraftState, p: Participant): number {
+  return Math.max(0, (state.config.jokers ?? 0) - (p.jokersUsed ?? 0))
+}
+
+export function rerollOffers(state: DraftState, allPlayers: readonly Player[]): DraftState {
+  if (state.phase !== 'player' || !state.target) throw new Error('Gerade wird kein Spieler gewählt.')
+  if (jokersLeft(state, currentParticipant(state)) <= 0) throw new Error('Kein Joker mehr übrig.')
+  const [offers, rng] = drawOffers(state, state.target, allPlayers, new Set(state.offers))
+  const idx = currentParticipantIndex(state)
+  const participants = state.participants.map((p, i) => (i === idx ? { ...p, jokersUsed: (p.jokersUsed ?? 0) + 1 } : p))
+  return { ...state, participants, offers, rng }
+}
+
+function drawOffers(state: DraftState, match: DraftTarget, allPlayers: readonly Player[], exclude: ReadonlySet<string>): [string[], number] {
   let rng = state.rng
   const chosen: Player[] = []
   const take = (list: Player[]) => {
@@ -112,7 +133,7 @@ export function chooseTarget(state: DraftState, target: DraftTarget, allPlayers:
     rng = next
     chosen.push(...picked)
   }
-  const [tier1, tier2 = []] = candidateTiers(match, poolFor(state, allPlayers))
+  const [tier1, tier2 = []] = candidateTiers(match, poolFor(state, allPlayers).filter((p) => !exclude.has(p.id)))
   take(tier1!)
   if (chosen.length < OFFER_SIZE) take(tier2)
 
@@ -121,7 +142,7 @@ export function chooseTarget(state: DraftState, target: DraftTarget, allPlayers:
     const drafted = new Set(state.drafted)
     const taken = new Set(chosen.map((p) => p.id))
     const below = allPlayers.filter(
-      (p) => p.overall < state.config.minOverall && !drafted.has(p.id) && !taken.has(p.id) && (state.config.includeWomen || p.gender === 'M'),
+      (p) => p.overall < state.config.minOverall && !drafted.has(p.id) && !taken.has(p.id) && !exclude.has(p.id) && (state.config.includeWomen || p.gender === 'M'),
     )
     const best = (a: Player, b: Player) => b.overall - a.overall || a.id.localeCompare(b.id)
     for (const tier of candidateTiers(match, below)) {
@@ -131,7 +152,7 @@ export function chooseTarget(state: DraftState, target: DraftTarget, allPlayers:
   }
   if (chosen.length === 0) throw new Error('Keine passenden Spieler mehr verfügbar')
   const offers = chosen.sort((a, b) => b.overall - a.overall || a.id.localeCompare(b.id)).map((p) => p.id)
-  return { ...state, phase: 'player', target: match, offers, rng }
+  return [offers, rng]
 }
 
 export function choosePlayer(state: DraftState, playerId: string): DraftState {

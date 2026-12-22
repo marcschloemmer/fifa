@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Player } from '../data/types.ts'
 import {
   apply, availableTargets, chooseFormation, choosePlayer, chooseTarget, createDraft, currentParticipant,
-  currentParticipantIndex, poolFor, startingXiAverage, totalRounds, undo,
+  currentParticipantIndex, jokersLeft, poolFor, rerollOffers, startingXiAverage, totalRounds, undo,
 } from './engine.ts'
 import type { DraftConfig, DraftSession, DraftState } from './engine.ts'
 import { makePlayers } from './testPlayers.ts'
@@ -113,6 +113,50 @@ describe('choosePlayer', () => {
     expect(Object.values(next.participants[idx]!.lineup)).toEqual([id])
     expect(next.drafted).toEqual([id])
     expect(next.offers).toEqual([])
+  })
+})
+
+describe('Joker', () => {
+  const jcfg = { ...config, jokers: 1 }
+  function inPack(cfg: DraftConfig = jcfg): DraftState {
+    const s = pastFormations(['A', 'B'], cfg)
+    return chooseTarget(s, availableTargets(s)[0]!, players)
+  }
+  it('rerollOffers liefert 5 neue, disjunkte Angebote und zählt den Joker', () => {
+    const s = inPack()
+    const idx = currentParticipantIndex(s)
+    const next = rerollOffers(s, players)
+    expect(next.phase).toBe('player')
+    expect(next.offers).toHaveLength(5)
+    expect(next.offers.filter((id) => s.offers.includes(id))).toEqual([])
+    expect(next.participants[idx]!.jokersUsed).toBe(1)
+    expect(next.drafted).toEqual(s.drafted)
+  })
+  it('zweiter Joker wirft', () => {
+    const next = rerollOffers(inPack(), players)
+    expect(() => rerollOffers(next, players)).toThrow('Kein Joker mehr übrig.')
+  })
+  it('ohne jokers in der Config wirft', () => {
+    expect(() => rerollOffers(inPack(config), players)).toThrow('Kein Joker mehr übrig.')
+  })
+  it('falsche Phase wirft', () => {
+    const s = pastFormations(['A', 'B'], jcfg)
+    expect(() => rerollOffers(s, players)).toThrow()
+  })
+  it('deterministisch', () => {
+    expect(rerollOffers(inPack(), players).offers).toEqual(rerollOffers(inPack(), players).offers)
+  })
+  it('verworfene Spieler gelten nicht als gedraftet', () => {
+    const s = inPack()
+    const next = choosePlayer(rerollOffers(s, players), rerollOffers(s, players).offers[0]!)
+    expect(next.drafted.some((id) => s.offers.includes(id))).toBe(false)
+  })
+  it('jokersLeft nie negativ', () => {
+    const s = inPack()
+    const p = currentParticipant(s)
+    expect(jokersLeft(s, p)).toBe(1)
+    expect(jokersLeft(s, { ...p, jokersUsed: 5 })).toBe(0)
+    expect(jokersLeft({ ...s, config }, p)).toBe(0)
   })
 })
 

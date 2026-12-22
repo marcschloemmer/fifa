@@ -3,7 +3,7 @@ import type { Dataset, Player } from '../data/types.ts'
 import { imageUrl } from '../data/normalize.ts'
 import { BENCH_GROUPS, BENCH_GROUP_LABEL } from '../draft/eligibility.ts'
 import type { BenchGroup } from '../draft/eligibility.ts'
-import { availableTargets, currentParticipant, startingXiAverage } from '../draft/engine.ts'
+import { availableTargets, currentParticipant, jokersLeft, startingXiAverage } from '../draft/engine.ts'
 import type { DraftState } from '../draft/engine.ts'
 import { getFormation } from '../draft/formations.ts'
 import { PackReveal } from '../components/PackReveal.tsx'
@@ -63,6 +63,12 @@ export function TeamScreen({ state, dataset, byId, api }: Props) {
             </div>
           )}
 
+          {(state.config.jokers ?? 0) > 0 && (
+            <div className="flex justify-between rounded-2xl border border-white/10 bg-slate-900/70 px-4 py-3 text-xs font-bold uppercase tracking-widest text-white/50">
+              <span>Joker</span><span className="tabular-nums">{jokersLeft(state, currentParticipant(state))} / {state.config.jokers}</span>
+            </div>
+          )}
+
           <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-4">
             <div className="mb-3 flex justify-between text-xs font-bold uppercase tracking-widest text-white/50">
               <span>Bank</span><span className="tabular-nums">{benchPlayers.length} / {state.config.benchSize}</span>
@@ -80,7 +86,7 @@ export function TeamScreen({ state, dataset, byId, api }: Props) {
       <AnimatePresence>
         {picking && offers.length > 0 && (
           <PackReveal key={state.offers.join(',')} offers={offers} target={state.target!} imageTemplate={dataset.imageTemplate}
-            onPick={api.pickPlayer} />
+            onPick={api.pickPlayer} jokers={jokersLeft(state, currentParticipant(state))} onReroll={api.reroll} />
         )}
       </AnimatePresence>
     </LayoutGroup>

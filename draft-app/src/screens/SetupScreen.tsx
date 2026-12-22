@@ -57,6 +57,7 @@ export function SetupScreen({ api }: { api: DraftApi }) {
   const [names, setNames] = useState<string[]>(['', ''])
   const [minOverall, setMinOverall] = useState(80)
   const [benchSize, setBenchSize] = useState(7)
+  const [jokers, setJokers] = useState(1)
   const [includeWomen, setIncludeWomen] = useState(false)
   const [draw, setDraw] = useState<{ config: DraftConfig; final: DrawItem[] } | null>(null)
 
@@ -72,7 +73,7 @@ export function SetupScreen({ api }: { api: DraftApi }) {
   const begin = () => {
     if (!edition || !dataset) return
     if (saved && !confirm('Es gibt einen laufenden Draft. Neu starten und den alten verwerfen?')) return
-    const config: DraftConfig = { edition, minOverall, includeWomen: women, benchSize, seed: Math.floor(Math.random() * 2 ** 32) }
+    const config: DraftConfig = { edition, minOverall, includeWomen: women, benchSize, jokers, seed: Math.floor(Math.random() * 2 ** 32) }
     const preview = createDraft(config, filled)
     setDraw({ config, final: preview.participants.map((p) => ({ id: p.id, name: p.name })) })
   }
@@ -153,6 +154,16 @@ export function SetupScreen({ api }: { api: DraftApi }) {
             <span className="w-8 text-center text-2xl font-black tabular-nums">{benchSize}</span>
             <button type="button" aria-label="mehr" onClick={() => setBenchSize((b) => Math.min(12, b + 1))} className="size-10 rounded-lg border border-white/20 text-xl hover:border-gold">+</button>
             <span className="text-sm text-white/70">Insgesamt <b className="tabular-nums">{11 + benchSize}</b> Runden</span>
+          </div>
+        </section>
+
+        <section>
+          <h2 className="mb-2 text-sm font-black uppercase tracking-widest text-white/60">Joker pro Spieler</h2>
+          <div className="flex items-center gap-4">
+            <button type="button" aria-label="weniger" onClick={() => setJokers((j) => Math.max(0, j - 1))} className="size-10 rounded-lg border border-white/20 text-xl hover:border-gold">−</button>
+            <span className="w-8 text-center text-2xl font-black tabular-nums">{jokers}</span>
+            <button type="button" aria-label="mehr" onClick={() => setJokers((j) => Math.min(3, j + 1))} className="size-10 rounded-lg border border-white/20 text-xl hover:border-gold">+</button>
+            <span className="text-sm text-white/70">Neu ziehen eines Packs</span>
           </div>
         </section>
 
