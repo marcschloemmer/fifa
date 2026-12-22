@@ -1,8 +1,65 @@
-function App() {
+import { AnimatePresence, motion } from 'motion/react'
+import { useDraft } from './app/useDraft.ts'
+import { DraftHeader } from './components/DraftHeader.tsx'
+import { Toast } from './components/Toast.tsx'
+import { TurnIntro } from './components/TurnIntro.tsx'
+import { FinishScreen } from './screens/FinishScreen.tsx'
+import { FormationScreen } from './screens/FormationScreen.tsx'
+import { SetupScreen } from './screens/SetupScreen.tsx'
+import { TeamScreen } from './screens/TeamScreen.tsx'
+import type { ReactNode } from 'react'
+
+const BG = 'min-h-screen bg-slate-950 bg-[radial-gradient(ellipse_at_top,_#1e3a8a55,_transparent_60%),radial-gradient(ellipse_at_bottom,_#065f4655,_transparent_60%)] text-white'
+
+// nur Opacity: ein transform am Elternelement würde position:fixed im PackReveal brechen
+function Fade({ children }: { children: ReactNode }) {
   return (
-    <main className="min-h-screen bg-slate-950 text-white grid place-items-center">
-      <h1 className="text-5xl font-bold">FC Draft</h1>
-    </main>
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+      {children}
+    </motion.div>
+  )
+}
+
+function Message({ children }: { children: ReactNode }) {
+  return <div className="grid min-h-[60vh] place-items-center px-4 text-center text-xl font-semibold text-white/80">{children}</div>
+}
+
+function App() {
+  const api = useDraft()
+  const { session, dataset } = api
+  const state = session?.current ?? null
+
+  let screen: { id: string; node: ReactNode }
+  if (api.loadError) {
+    screen = {
+      id: 'error',
+      node: <Message><div className="rounded-2xl border border-alert/50 bg-alert/10 p-8">Keine Spielerdaten gefunden – siehe README (npm run data:fc27)<div className="mt-2 text-sm text-white/50">{api.loadError}</div></div></Message>,
+    }
+  } else if (!state) {
+    screen = { id: 'setup', node: <SetupScreen api={api} /> }
+  } else if (!dataset) {
+    screen = { id: 'loading', node: <Message>Lade Spielerdaten …</Message> }
+  } else if (state.phase === 'finished') {
+    screen = { id: 'finish', node: <FinishScreen state={state} dataset={dataset} byId={api.playersById} api={api} /> }
+  } else {
+    screen = {
+      id: state.phase === 'formation' ? 'formation' : 'team',
+      node: state.phase === 'formation'
+        ? <FormationScreen state={state} onPick={api.pickFormation} />
+        : <TeamScreen state={state} dataset={dataset} byId={api.playersById} api={api} />,
+    }
+  }
+
+  const showHeader = state && dataset && state.phase !== 'finished'
+  return (
+    <div className={BG}>
+      {showHeader && <DraftHeader state={state} editionLabel={dataset.label} canUndo={(session?.past.length ?? 0) > 0} onUndo={api.undo} />}
+      <AnimatePresence mode="wait">
+        <Fade key={screen.id}>{screen.node}</Fade>
+      </AnimatePresence>
+      <TurnIntro state={dataset ? state : null} pastLength={session?.past.length ?? 0} />
+      <Toast message={api.error} onClose={api.clearError} />
+    </div>
   )
 }
 
