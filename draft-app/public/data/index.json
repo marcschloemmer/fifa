@@ -1,0 +1,16 @@
+[
+  {
+    "edition": "fc27",
+    "label": "EA SPORTS FC 27",
+    "file": "fc27.json",
+    "playerCount": 6454,
+    "snapshot": "2026-09-12"
+  },
+  {
+    "edition": "fc26",
+    "label": "EA SPORTS FC 26",
+    "file": "fc26.json",
+    "playerCount": 4871,
+    "snapshot": "unbekannt"
+  }
+]
