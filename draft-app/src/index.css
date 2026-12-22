@@ -1,1 +1,53 @@
 @import "tailwindcss";
+
+@theme {
+  --color-gold: #f5c542;
+  --color-neon: #39ff88;
+  --color-alert: #ff4d6d;
+}
+
+html, body, #root { min-height: 100%; }
+body {
+  margin: 0;
+  background: #020617;
+  color: #f8fafc;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* Glanzstreifen für "rare" Karten */
+@keyframes shine {
+  0% { transform: translateX(-160%) skewX(-20deg); }
+  60%, 100% { transform: translateX(260%) skewX(-20deg); }
+}
+.card-shine { position: relative; overflow: hidden; }
+.card-shine::after {
+  content: ""; position: absolute; inset: 0; width: 45%; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent);
+  animation: shine 2.5s ease-in-out infinite;
+}
+
+/* Holografischer Schimmer für "icon" Karten */
+@keyframes holo {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+.card-holo { position: relative; overflow: hidden; }
+.card-holo::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: overlay; opacity: .55;
+  background: linear-gradient(115deg, #ff00cc55, #00e5ff55, #fff7a055, #39ff8855, #ff00cc55);
+  background-size: 300% 300%;
+  animation: holo 5s ease-in-out infinite;
+}
+
+@keyframes slot-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 #39ff8888; }
+  50% { box-shadow: 0 0 0 10px #39ff8800; }
+}
+.slot-pulse { animation: slot-pulse 1.6s ease-out infinite; }
+
+.backface-hidden { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  .card-shine::after, .card-holo::after, .slot-pulse { animation: none; }
+}
