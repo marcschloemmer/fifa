@@ -1,9 +1,12 @@
 export type Tier = 'bronze' | 'silver' | 'gold' | 'rare'
 
 /** Zentrale Effektdauern (ms), damit sie leicht anpassbar sind. */
-export const WALKOUT_MS = { big: 3000, normal: 1500 } as const
-export const FLIP_STAGGER_S = 0.25
+export const WALKOUT_MS = { big: 2400, normal: 1400 } as const
+export const FLIP_STAGGER_S = 0.18
+export const FLIP_S = 0.45 // Dauer der Kartendrehung
 export const FAN_STAGGER_S = 0.08
+export const FAN_SETTLE_MS = 400 // Pause nach dem Einfliegen
+export const PICK_MS = 400 // Verzögerung nach Kartenwahl
 
 export function ratingTier(overall: number): Tier {
   if (overall >= 86) return 'rare'
@@ -13,7 +16,7 @@ export function ratingTier(overall: number): Tier {
 }
 
 export function isWalkout(overall: number): boolean {
-  return overall >= 86
+  return overall >= 88
 }
 
 export function isBigWalkout(overall: number): boolean {

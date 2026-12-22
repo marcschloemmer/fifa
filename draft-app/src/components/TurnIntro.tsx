@@ -3,7 +3,8 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { currentParticipant, totalRounds } from '../draft/engine.ts'
 import type { DraftState } from '../draft/engine.ts'
 
-const AUTO_CLOSE_MS = 1600
+const AUTO_CLOSE_MS = 1200
+const AGAIN_CLOSE_MS = 900
 
 interface Props { state: DraftState | null; pastLength: number }
 
@@ -29,7 +30,7 @@ export function TurnIntro({ state, pastLength }: Props) {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShow(null) }
     }
     window.addEventListener('keydown', onKey)
-    const t = setTimeout(() => setShow(null), reduce ? 800 : AUTO_CLOSE_MS)
+    const t = setTimeout(() => setShow(null), reduce ? 800 : (show.again ? AGAIN_CLOSE_MS : AUTO_CLOSE_MS))
     return () => { window.removeEventListener('keydown', onKey); clearTimeout(t) }
   }, [show, reduce])
 
@@ -56,7 +57,7 @@ export function TurnIntro({ state, pastLength }: Props) {
             </div>
             {!reduce && (
               <motion.div className="mx-auto mt-10 h-1 w-40 origin-left rounded bg-gold/60" initial={{ scaleX: 1 }} animate={{ scaleX: 0 }}
-                transition={{ duration: AUTO_CLOSE_MS / 1000, ease: 'linear' }} />
+                transition={{ duration: (show.again ? AGAIN_CLOSE_MS : AUTO_CLOSE_MS) / 1000, ease: 'linear' }} />
             )}
           </div>
         </motion.div>

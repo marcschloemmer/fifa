@@ -8,9 +8,9 @@ describe('ratingTier', () => {
   ] as const)('overall %i -> %s', (o, t) => {
     expect(ratingTier(o)).toBe(t)
   })
-  it('isWalkout ab 86', () => {
-    expect(isWalkout(85)).toBe(false)
-    expect(isWalkout(86)).toBe(true)
+  it('isWalkout ab 88', () => {
+    expect(isWalkout(87)).toBe(false)
+    expect(isWalkout(88)).toBe(true)
   })
   it('isBigWalkout ab 90', () => {
     expect(isBigWalkout(89)).toBe(false)

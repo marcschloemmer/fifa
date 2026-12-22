@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react'
 import confetti from 'canvas-confetti'
 import type { Player } from '../data/types.ts'
+import { LogoContext } from '../app/LogoContext.ts'
 import { imageUrl } from '../data/normalize.ts'
 import { BENCH_GROUP_LABEL } from '../draft/eligibility.ts'
 import type { DraftTarget } from '../draft/eligibility.ts'
-import { FAN_STAGGER_S, FLIP_STAGGER_S, WALKOUT_MS, isBigWalkout, isWalkout } from '../ui/tiers.ts'
+import { FAN_SETTLE_MS, FAN_STAGGER_S, FLIP_STAGGER_S, PICK_MS, WALKOUT_MS, isBigWalkout, isWalkout } from '../ui/tiers.ts'
 import { displayOrder } from '../ui/order.ts'
 import { PlayerCard } from './PlayerCard.tsx'
 
@@ -20,19 +21,26 @@ function targetLabel(t: DraftTarget): string {
   return t.kind === 'slot' ? `Position ${t.position}` : `Bank · ${BENCH_GROUP_LABEL[t.group]}`
 }
 
-const PICK_MS = 550
-
 export function PackReveal({ offers, target, imageTemplate, onPick }: Props) {
   const reduce = !!useReducedMotion()
   const best = offers.reduce((a, b) => (b.overall > a.overall ? b : a), offers[0]!)
   const big = isBigWalkout(best.overall)
   const isPresent = useIsPresent()
   const presentRef = useRef(true)
-  const walkSteps = useMemo(() => {
+  type WalkStep = { img: string | null; text: string; round?: boolean }
+  const logos = useContext(LogoContext)
+  const walkSteps = useMemo<WalkStep[]>(() => {
     if (reduce || !isWalkout(best.overall)) return []
-    const s = [best.nation, best.positions[0]!]
-    return big ? [...s, best.club] : s
-  }, [reduce, best, big])
+    const flag: WalkStep = { img: logos.nation(best.nation), text: best.nation, round: true }
+    const club: WalkStep = { img: logos.club(best.club, best.league), text: best.club }
+    const pos: WalkStep = { img: null, text: best.positions[0]! }
+    return big ? [flag, pos, club] : [flag, club]
+  }, [reduce, best, big, logos])
+  const [walkImgFailed, setWalkImgFailed] = useState<Set<number>>(new Set())
+
+  useEffect(() => {
+    walkSteps.forEach((s) => { if (s.img) new Image().src = s.img })
+  }, [walkSteps])
 
   const display = useMemo(() => displayOrder(offers), [offers])
 
@@ -61,7 +69,7 @@ export function PackReveal({ offers, target, imageTemplate, onPick }: Props) {
         return r + 1
       }), FLIP_STAGGER_S * 1000)
     }
-    let t = offers.length * FAN_STAGGER_S * 1000 + 700
+    let t = offers.length * FAN_STAGGER_S * 1000 + FAN_SETTLE_MS
     if (walkSteps.length > 0) {
       const per = WALKOUT_MS[big ? 'big' : 'normal'] / walkSteps.length
       walkSteps.forEach((_, i) => at(t + i * per, () => setWalkStep(i)))
@@ -115,7 +123,8 @@ export function PackReveal({ offers, target, imageTemplate, onPick }: Props) {
   return (
     <motion.div className="fixed inset-0 z-40 flex flex-col items-center justify-center" exit={{ transition: { duration: 0.3 } }}>
       <motion.div className="absolute inset-0 bg-slate-950/85 backdrop-blur-md"
-        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.3 } }} />
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.3 } }}
+        onClick={() => { if (!allRevealed) skip() }} />
 
       <motion.div className="relative z-10 mb-6 text-center" initial={{ opacity: 0, y: -10 }} animate={{ opacity: chosen ? 0 : 1, y: 0 }}>
         <div className="text-sm font-bold uppercase tracking-[0.35em] text-white/60">Wähle deinen Spieler</div>
@@ -137,6 +146,7 @@ export function PackReveal({ offers, target, imageTemplate, onPick }: Props) {
               <PlayerCard
                 player={p} size="lg" faceDown={faceDown} imageUrl={imageUrl(imageTemplate, p.id)}
                 layoutId={`player-${p.id}`} onClick={() => pick(p.id)}
+                highlight={isWalkout(best.overall) && allRevealed && !chosen && p.id === best.id}
               />
               <span className={`grid size-7 place-items-center rounded-md border border-white/25 text-sm font-bold text-white/70 transition-opacity ${faceDown || chosen ? 'opacity-0' : ''}`}>{i + 1}</span>
             </motion.div>
@@ -156,9 +166,15 @@ export function PackReveal({ offers, target, imageTemplate, onPick }: Props) {
         {walkStep >= 0 && (
           <motion.div key={walkStep} className="pointer-events-none absolute inset-0 z-20 grid place-items-center"
             initial={{ opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.15 }} transition={{ duration: 0.3 }}>
-            <div className={`text-center text-7xl font-black uppercase tracking-tight sm:text-8xl ${big ? 'text-gold drop-shadow-[0_0_44px_#f5c542]' : 'text-gold drop-shadow-[0_0_30px_#f5c542]'}`}>
-              {walkSteps[walkStep]}
-            </div>
+            {walkSteps[walkStep]!.img && !walkImgFailed.has(walkStep) ? (
+              <img src={walkSteps[walkStep]!.img!} alt={walkSteps[walkStep]!.text} referrerPolicy="no-referrer" draggable={false}
+                onError={() => setWalkImgFailed((prev) => new Set(prev).add(walkStep))}
+                className={`h-44 w-auto object-contain drop-shadow-[0_0_40px_#f5c542] sm:h-56 ${walkSteps[walkStep]!.round ? 'rounded-xl' : ''}`} />
+            ) : (
+              <div className={`text-center text-7xl font-black uppercase tracking-tight sm:text-8xl ${big ? 'text-gold drop-shadow-[0_0_44px_#f5c542]' : 'text-gold drop-shadow-[0_0_30px_#f5c542]'}`}>
+                {walkSteps[walkStep]!.text}
+              </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
