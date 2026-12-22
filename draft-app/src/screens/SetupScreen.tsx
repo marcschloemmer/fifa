@@ -71,6 +71,7 @@ export function SetupScreen({ api }: { api: DraftApi }) {
 
   const begin = () => {
     if (!edition || !dataset) return
+    if (saved && !confirm('Es gibt einen laufenden Draft. Neu starten und den alten verwerfen?')) return
     const config: DraftConfig = { edition, minOverall, includeWomen: women, benchSize, seed: Math.floor(Math.random() * 2 ** 32) }
     const preview = createDraft(config, filled)
     setDraw({ config, final: preview.participants.map((p) => ({ id: p.id, name: p.name })) })

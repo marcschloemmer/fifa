@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Dataset, DatasetIndexEntry, Player } from '../data/types.ts'
 import {
   apply, chooseFormation, chooseTarget, choosePlayer, createDraft, undo as undoSession,
@@ -29,6 +29,8 @@ export interface DraftApi {
   pickPlayer: (id: string) => void
   undo: () => void
   reset: () => void
+  datasetFailed: boolean
+  retryDataset: () => void
 }
 
 const EMPTY: Map<string, Player> = new Map()
@@ -39,7 +41,9 @@ export function useDraft(): DraftApi {
   const [loaded, setLoaded] = useState<Dataset | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [wanted, setWanted] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
   const [session, setSession] = useState<DraftSession | null>(null)
+  const sessionRef = useRef<DraftSession | null>(null)
   const [saved, setSaved] = useState<DraftSession | null>(() => loadSession(localStorage))
   const [error, setError] = useState<string | null>(null)
 
@@ -53,7 +57,11 @@ export function useDraft(): DraftApi {
   useEffect(() => {
     if (!index || !effective) return
     const entry = index.find((e) => e.edition === effective)
-    if (!entry) return
+    if (!entry) {
+      setFailed(effective)
+      setError(`Edition „${effective}“ nicht in index.json gefunden`)
+      return
+    }
     let cancelled = false
     loadDataset(entry.file)
       .then((d) => { if (!cancelled) setLoaded(d) })
@@ -63,36 +71,43 @@ export function useDraft(): DraftApi {
         setError(e instanceof Error ? e.message : String(e))
       })
     return () => { cancelled = true }
-  }, [index, effective])
+  }, [index, effective, reloadKey])
 
   const dataset = loaded && loaded.edition === effective ? loaded : null
   const datasetLoading = effective !== null && dataset === null && failed !== effective
-  const selectEdition = setWanted
+  const datasetFailed = effective !== null && failed === effective
+  const selectEdition = useCallback((e: string) => { setFailed(null); setWanted(e) }, [])
+  const retryDataset = useCallback(() => { setFailed(null); setReloadKey((k) => k + 1) }, [])
+  const commit = useCallback((next: DraftSession) => {
+    sessionRef.current = next
+    setSession(next)
+    saveSession(localStorage, next)
+  }, [])
   const playersById = useMemo(() => (dataset ? new Map(dataset.players.map((p) => [p.id, p])) : EMPTY), [dataset])
 
   const run = useCallback((fn: (s: DraftState) => DraftState) => {
-    if (!session) return
+    const cur = sessionRef.current
+    if (!cur) return
     try {
-      const next = apply(session, fn(session.current))
-      setSession(next)
-      saveSession(localStorage, next)
+      commit(apply(cur, fn(cur.current)))
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }
-  }, [session])
+  }, [commit])
 
   const start = useCallback((config: DraftConfig, names: string[]) => {
     try {
       const s: DraftSession = { current: createDraft(config, names), past: [] }
-      setSession(s)
-      saveSession(localStorage, s)
+      commit(s)
+      setSaved(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }
-  }, [])
+  }, [commit])
 
   const resume = useCallback(() => {
     if (!saved) return
+    sessionRef.current = saved
     setSession(saved)
     setSaved(null)
   }, [saved])
@@ -107,13 +122,12 @@ export function useDraft(): DraftApi {
   const pickPlayer = useCallback((id: string) => run((s) => choosePlayer(s, id)), [run])
 
   const undo = useCallback(() => {
-    if (!session || session.past.length === 0) return
-    const next = undoSession(session)
-    setSession(next)
-    saveSession(localStorage, next)
-  }, [session])
+    const cur = sessionRef.current
+    if (!cur || cur.past.length === 0) return
+    commit(undoSession(cur))
+  }, [commit])
 
-  const reset = useCallback(() => { clearSession(localStorage); setSession(null); setSaved(null) }, [])
+  const reset = useCallback(() => { clearSession(localStorage); sessionRef.current = null; setSession(null); setSaved(null) }, [])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -130,6 +144,7 @@ export function useDraft(): DraftApi {
   return {
     index, loadError, dataset, datasetLoading, playersById, session, saved, error,
     clearError: () => setError(null), notify: setError,
+    datasetFailed, retryDataset,
     selectEdition, edition: effective, start, resume, discardSaved, pickFormation, pickTarget, pickPlayer, undo, reset,
   }
 }

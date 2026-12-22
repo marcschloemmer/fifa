@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react'
 import confetti from 'canvas-confetti'
 import type { Player } from '../data/types.ts'
 import { imageUrl } from '../data/normalize.ts'
 import { BENCH_GROUP_LABEL } from '../draft/eligibility.ts'
 import type { DraftTarget } from '../draft/eligibility.ts'
-import { FAN_STAGGER_S, FLIP_STAGGER_S, WALKOUT_MS, isWalkout, ratingTier } from '../ui/tiers.ts'
+import { FAN_STAGGER_S, FLIP_STAGGER_S, WALKOUT_MS, isBigWalkout, isWalkout } from '../ui/tiers.ts'
 import { PlayerCard } from './PlayerCard.tsx'
 
 interface Props {
@@ -24,12 +24,14 @@ const PICK_MS = 550
 export function PackReveal({ offers, target, imageTemplate, onPick }: Props) {
   const reduce = !!useReducedMotion()
   const best = offers.reduce((a, b) => (b.overall > a.overall ? b : a), offers[0]!)
-  const tier = ratingTier(best.overall)
+  const big = isBigWalkout(best.overall)
+  const isPresent = useIsPresent()
+  const presentRef = useRef(true)
   const walkSteps = useMemo(() => {
     if (reduce || !isWalkout(best.overall)) return []
     const s = [best.nation, best.positions[0]!]
-    return tier === 'icon' ? [...s, best.club] : s
-  }, [reduce, best, tier])
+    return big ? [...s, best.club] : s
+  }, [reduce, best, big])
 
   // flipOrder: aufsteigend nach Overall, die beste Karte zuletzt
   const flipRank = useMemo(() => {
@@ -58,13 +60,13 @@ export function PackReveal({ offers, target, imageTemplate, onPick }: Props) {
     }
     let t = offers.length * FAN_STAGGER_S * 1000 + 700
     if (walkSteps.length > 0) {
-      const per = WALKOUT_MS[tier === 'icon' ? 'icon' : 'rare'] / walkSteps.length
+      const per = WALKOUT_MS[big ? 'big' : 'normal'] / walkSteps.length
       walkSteps.forEach((_, i) => at(t + i * per, () => setWalkStep(i)))
-      t += WALKOUT_MS[tier === 'icon' ? 'icon' : 'rare']
+      t += WALKOUT_MS[big ? 'big' : 'normal']
       at(t, () => {
         setWalkStep(-1)
         setFlash(true)
-        confetti({ particleCount: 140, spread: 90, origin: { y: 0.55 }, colors: tier === 'icon' ? ['#e879f9', '#f472b6', '#fde047'] : ['#f5c542', '#fde68a', '#ffffff'] })
+        confetti({ particleCount: 140, spread: 90, origin: { y: 0.55 }, colors: ['#f5c542', '#fde68a', '#ffffff'] })
       })
       at(t + 450, () => setFlash(false))
       t += 500
@@ -85,7 +87,7 @@ export function PackReveal({ offers, target, imageTemplate, onPick }: Props) {
   const pick = useCallback((id: string) => {
     if (chosen || !flipRank.has(id) || flipRank.get(id)! >= revealed) return
     setChosen(id)
-    timers.current.push(setTimeout(() => onPick(id), reduce ? 0 : PICK_MS))
+    timers.current.push(setTimeout(() => { if (presentRef.current) onPick(id) }, reduce ? 0 : PICK_MS))
   }, [chosen, flipRank, revealed, reduce, onPick])
 
   useEffect(() => {
@@ -99,6 +101,11 @@ export function PackReveal({ offers, target, imageTemplate, onPick }: Props) {
   }, [allRevealed, skip, pick, offers])
 
   useEffect(() => () => clearAll(), [])
+
+  useEffect(() => {
+    presentRef.current = isPresent
+    if (!isPresent) clearAll()
+  }, [isPresent])
 
   const spread = (i: number) => (i - (offers.length - 1) / 2) * 7
 
@@ -146,7 +153,7 @@ export function PackReveal({ offers, target, imageTemplate, onPick }: Props) {
         {walkStep >= 0 && (
           <motion.div key={walkStep} className="pointer-events-none absolute inset-0 z-20 grid place-items-center"
             initial={{ opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.15 }} transition={{ duration: 0.3 }}>
-            <div className={`text-center text-7xl font-black uppercase tracking-tight sm:text-8xl ${tier === 'icon' ? 'text-fuchsia-300 drop-shadow-[0_0_40px_#e879f9]' : 'text-gold drop-shadow-[0_0_30px_#f5c542]'}`}>
+            <div className={`text-center text-7xl font-black uppercase tracking-tight sm:text-8xl ${big ? 'text-gold drop-shadow-[0_0_44px_#f5c542]' : 'text-gold drop-shadow-[0_0_30px_#f5c542]'}`}>
               {walkSteps[walkStep]}
             </div>
           </motion.div>

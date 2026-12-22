@@ -1,6 +1,8 @@
 import type { Player } from '../types.ts'
 import { parsePositions, toInt, MIN_EXPORT_OVERALL } from '../normalize.ts'
 
+// Nur der FC25-Pfad ist öffentlich erreichbar (FC26/FC27 → 403, Stand 2026-12-22).
+// IDs sind editionsübergreifend gleich; neue Spieler ohne FC25-Porträt zeigen die Silhouette.
 export const EA_IMAGE_TEMPLATE = 'https://ratings-images-prod.pulse.ea.com/FC25/full/player-portraits/p{id}.png'
 
 const n = (v: string | undefined): number => toInt(v) ?? 0

@@ -38,7 +38,22 @@ function App() {
   } else if (!state) {
     screen = { id: 'setup', node: <SetupScreen api={api} /> }
   } else if (!dataset) {
-    screen = { id: 'loading', node: <Message>Lade Spielerdaten …</Message> }
+    screen = {
+      id: 'loading',
+      node: api.datasetFailed
+        ? (
+          <Message>
+            <div className="flex flex-col items-center gap-4">
+              <div>Spielerdaten konnten nicht geladen werden.</div>
+              <div className="flex gap-3">
+                <button type="button" onClick={api.retryDataset} className="rounded-xl bg-gold px-6 py-3 font-bold text-slate-950">Erneut versuchen</button>
+                <button type="button" onClick={() => { if (confirm('Laufenden Draft wirklich verwerfen?')) api.reset() }} className="rounded-xl border border-alert/60 px-4 py-3 font-bold text-alert hover:bg-alert/15">Draft verwerfen</button>
+              </div>
+            </div>
+          </Message>
+        )
+        : <Message>Lade Spielerdaten …</Message>,
+    }
   } else if (state.phase === 'finished') {
     screen = { id: 'finish', node: <FinishScreen state={state} dataset={dataset} byId={api.playersById} api={api} /> }
   } else {

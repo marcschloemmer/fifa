@@ -52,7 +52,7 @@ export function FinishScreen({ state, dataset, byId, api }: Props) {
   const saveImage = async () => {
     if (!sheet.current) return
     try {
-      const url = await toPng(sheet.current, { pixelRatio: 2, backgroundColor: '#020617' })
+      const url = await toPng(sheet.current, { pixelRatio: 2, backgroundColor: '#020617', style: { position: 'static', left: '0', top: '0' } })
       const a = document.createElement('a')
       a.href = url
       a.download = `fc-draft-${new Date().toISOString().slice(0, 10)}.png`
