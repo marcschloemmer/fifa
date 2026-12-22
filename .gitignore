@@ -1,0 +1,4 @@
+node_modules/
+dist/
+draft-app/raw-data/
+.DS_Store
