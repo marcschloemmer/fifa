@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test": "vitest run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "data:fc27": "node scripts/convert-players.ts --edition fc27 --label \"EA SPORTS FC 27\" --input raw-data/fc27/players.csv --mapping ea --source \"EA ratings API (Kaggle/GitHub snapshot)\" --snapshot 2026-09-12",
+    "data:fc26": "node scripts/convert-players.ts --edition fc26 --label \"EA SPORTS FC 26\" --input raw-data/fc26/ea_fc26_players.csv --mapping fc26 --source \"EA ratings page via Kaggle justdhia/ea-sports-fc-26-player-ratings\" --snapshot unbekannt"
   },
   "dependencies": {
     "canvas-confetti": "^1.9.4",
