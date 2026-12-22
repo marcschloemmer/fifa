@@ -1,0 +1,163 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import confetti from 'canvas-confetti'
+import type { Player } from '../data/types.ts'
+import { imageUrl } from '../data/normalize.ts'
+import { BENCH_GROUP_LABEL } from '../draft/eligibility.ts'
+import type { DraftTarget } from '../draft/eligibility.ts'
+import { FAN_STAGGER_S, FLIP_STAGGER_S, WALKOUT_MS, isWalkout, ratingTier } from '../ui/tiers.ts'
+import { PlayerCard } from './PlayerCard.tsx'
+
+interface Props {
+  offers: Player[]            // nach Overall absteigend (Engine-Reihenfolge)
+  target: DraftTarget
+  imageTemplate: string | null
+  onPick: (id: string) => void
+}
+
+function targetLabel(t: DraftTarget): string {
+  return t.kind === 'slot' ? `Position ${t.position}` : `Bank · ${BENCH_GROUP_LABEL[t.group]}`
+}
+
+const PICK_MS = 550
+
+export function PackReveal({ offers, target, imageTemplate, onPick }: Props) {
+  const reduce = !!useReducedMotion()
+  const best = offers.reduce((a, b) => (b.overall > a.overall ? b : a), offers[0]!)
+  const tier = ratingTier(best.overall)
+  const walkSteps = useMemo(() => {
+    if (reduce || !isWalkout(best.overall)) return []
+    const s = [best.nation, best.positions[0]!]
+    return tier === 'icon' ? [...s, best.club] : s
+  }, [reduce, best, tier])
+
+  // flipOrder: aufsteigend nach Overall, die beste Karte zuletzt
+  const flipRank = useMemo(() => {
+    const asc = [...offers].sort((a, b) => a.overall - b.overall)
+    return new Map(asc.map((p, i) => [p.id, i]))
+  }, [offers])
+
+  const [walkStep, setWalkStep] = useState(-1)
+  const [flash, setFlash] = useState(false)
+  const [revealed, setRevealed] = useState(reduce ? offers.length : 0)
+  const [chosen, setChosen] = useState<string | null>(null)
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([])
+  const iv = useRef<ReturnType<typeof setInterval> | undefined>(undefined)
+  const allRevealed = revealed >= offers.length
+
+  const clearAll = () => { timers.current.forEach(clearTimeout); timers.current = []; clearInterval(iv.current) }
+
+  useEffect(() => {
+    if (reduce) return
+    const at = (ms: number, fn: () => void) => timers.current.push(setTimeout(fn, ms))
+    const startFlips = () => {
+      iv.current = setInterval(() => setRevealed((r) => {
+        if (r + 1 >= offers.length) clearInterval(iv.current)
+        return r + 1
+      }), FLIP_STAGGER_S * 1000)
+    }
+    let t = offers.length * FAN_STAGGER_S * 1000 + 700
+    if (walkSteps.length > 0) {
+      const per = WALKOUT_MS[tier === 'icon' ? 'icon' : 'rare'] / walkSteps.length
+      walkSteps.forEach((_, i) => at(t + i * per, () => setWalkStep(i)))
+      t += WALKOUT_MS[tier === 'icon' ? 'icon' : 'rare']
+      at(t, () => {
+        setWalkStep(-1)
+        setFlash(true)
+        confetti({ particleCount: 140, spread: 90, origin: { y: 0.55 }, colors: tier === 'icon' ? ['#e879f9', '#f472b6', '#fde047'] : ['#f5c542', '#fde68a', '#ffffff'] })
+      })
+      at(t + 450, () => setFlash(false))
+      t += 500
+    }
+    at(t, startFlips)
+    return clearAll
+    // einmalig beim Mounten (die Komponente wird pro Angebot neu gemountet)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const skip = useCallback(() => {
+    clearAll()
+    setWalkStep(-1)
+    setFlash(false)
+    setRevealed(offers.length)
+  }, [offers.length])
+
+  const pick = useCallback((id: string) => {
+    if (chosen || !flipRank.has(id) || flipRank.get(id)! >= revealed) return
+    setChosen(id)
+    timers.current.push(setTimeout(() => onPick(id), reduce ? 0 : PICK_MS))
+  }, [chosen, flipRank, revealed, reduce, onPick])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === ' ') { e.preventDefault(); if (!allRevealed) skip(); return }
+      const n = Number(e.key)
+      if (n >= 1 && n <= offers.length) pick(offers[n - 1]!.id)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [allRevealed, skip, pick, offers])
+
+  useEffect(() => () => clearAll(), [])
+
+  const spread = (i: number) => (i - (offers.length - 1) / 2) * 7
+
+  return (
+    <motion.div className="fixed inset-0 z-40 flex flex-col items-center justify-center" exit={{ transition: { duration: 0.3 } }}>
+      <motion.div className="absolute inset-0 bg-slate-950/85 backdrop-blur-md"
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.3 } }} />
+
+      <motion.div className="relative z-10 mb-6 text-center" initial={{ opacity: 0, y: -10 }} animate={{ opacity: chosen ? 0 : 1, y: 0 }}>
+        <div className="text-sm font-bold uppercase tracking-[0.35em] text-white/60">Wähle deinen Spieler</div>
+        <div className="text-4xl font-black uppercase tracking-tight text-gold">{targetLabel(target)}</div>
+      </motion.div>
+
+      <div className="relative z-10 flex flex-wrap items-end justify-center gap-4 px-4">
+        {offers.map((p, i) => {
+          const isChosen = chosen === p.id
+          const other = chosen !== null && !isChosen
+          const faceDown = (flipRank.get(p.id) ?? 0) >= revealed
+          return (
+            <motion.div key={p.id} className="flex flex-col items-center gap-2"
+              initial={reduce ? { opacity: 0 } : { y: 320, opacity: 0, rotate: spread(i) }}
+              animate={other ? { y: 200, opacity: 0 } : { y: 0, opacity: walkStep >= 0 ? 0.35 : 1, rotate: 0, scale: isChosen ? 1.1 : 1 }}
+              transition={other ? { duration: 0.4 } : { delay: chosen ? 0 : i * FAN_STAGGER_S, type: 'spring', stiffness: 160, damping: 18 }}
+              whileHover={!faceDown && !chosen && !reduce ? { y: -14 } : undefined}
+            >
+              <PlayerCard
+                player={p} size="lg" faceDown={faceDown} imageUrl={imageUrl(imageTemplate, p.id)}
+                layoutId={`player-${p.id}`} onClick={() => pick(p.id)}
+              />
+              <span className={`grid size-7 place-items-center rounded-md border border-white/25 text-sm font-bold text-white/70 transition-opacity ${faceDown || chosen ? 'opacity-0' : ''}`}>{i + 1}</span>
+            </motion.div>
+          )
+        })}
+      </div>
+
+      <div className="relative z-10 mt-6 h-12">
+        {!allRevealed && (
+          <button type="button" onClick={skip} className="rounded-xl border border-white/30 px-6 py-2 font-bold text-white/80 transition hover:bg-white/10">
+            Überspringen <span className="text-xs text-white/50">(Leertaste)</span>
+          </button>
+        )}
+      </div>
+
+      <AnimatePresence mode="wait">
+        {walkStep >= 0 && (
+          <motion.div key={walkStep} className="pointer-events-none absolute inset-0 z-20 grid place-items-center"
+            initial={{ opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.15 }} transition={{ duration: 0.3 }}>
+            <div className={`text-center text-7xl font-black uppercase tracking-tight sm:text-8xl ${tier === 'icon' ? 'text-fuchsia-300 drop-shadow-[0_0_40px_#e879f9]' : 'text-gold drop-shadow-[0_0_30px_#f5c542]'}`}>
+              {walkSteps[walkStep]}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {flash && (
+          <motion.div className="pointer-events-none absolute inset-0 z-30 bg-white"
+            initial={{ opacity: 0 }} animate={{ opacity: [0, 0.8, 0] }} exit={{ opacity: 0 }} transition={{ duration: 0.45 }} />
+        )}
+      </AnimatePresence>
+    </motion.div>
+  )
+}
