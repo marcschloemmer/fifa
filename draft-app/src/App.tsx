@@ -1,4 +1,9 @@
 import { AnimatePresence, motion } from 'motion/react'
+import { useEffect, useState } from 'react'
+import { loadLogos } from './app/datasets.ts'
+import { LogoContext } from './app/LogoContext.ts'
+import { EMPTY_LOGOS, buildLogoLookup } from './data/logos.ts'
+import type { LogoLookup } from './data/logos.ts'
 import { useDraft } from './app/useDraft.ts'
 import { DraftHeader } from './components/DraftHeader.tsx'
 import { Toast } from './components/Toast.tsx'
@@ -26,6 +31,10 @@ function Message({ children }: { children: ReactNode }) {
 
 function App() {
   const api = useDraft()
+  const [logos, setLogos] = useState<LogoLookup>(EMPTY_LOGOS)
+  useEffect(() => {
+    loadLogos().then((f) => setLogos(buildLogoLookup(f))).catch(() => {})
+  }, [])
   const { session, dataset } = api
   const state = session?.current ?? null
 
@@ -67,6 +76,7 @@ function App() {
 
   const showHeader = state && dataset && state.phase !== 'finished'
   return (
+    <LogoContext value={logos}>
     <div className={BG}>
       {showHeader && <DraftHeader state={state} editionLabel={dataset.label} canUndo={(session?.past.length ?? 0) > 0} onUndo={api.undo} />}
       <AnimatePresence mode="wait">
@@ -75,6 +85,7 @@ function App() {
       <TurnIntro state={dataset ? state : null} pastLength={session?.past.length ?? 0} />
       <Toast message={api.error} onClose={api.clearError} />
     </div>
+    </LogoContext>
   )
 }
 

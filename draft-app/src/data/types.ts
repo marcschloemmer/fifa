@@ -32,3 +32,10 @@ export interface Dataset {
 export interface DatasetIndexEntry {
   edition: string; label: string; file: string; playerCount: number; snapshot: string
 }
+
+export interface LogoFile {
+  source: string
+  fetchedAt: string // ISO-Datum (YYYY-MM-DD)
+  nations: Record<string, string> // label -> imageUrl
+  clubs: { name: string; league: string; url: string }[]
+}

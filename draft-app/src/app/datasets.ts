@@ -1,4 +1,4 @@
-import type { Dataset, DatasetIndexEntry } from '../data/types.ts'
+import type { Dataset, DatasetIndexEntry, LogoFile } from '../data/types.ts'
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url)
@@ -12,4 +12,8 @@ export function loadIndex(): Promise<DatasetIndexEntry[]> {
 
 export function loadDataset(file: string): Promise<Dataset> {
   return getJson<Dataset>(`/data/${file}`)
+}
+
+export function loadLogos(): Promise<LogoFile> {
+  return getJson<LogoFile>('/data/logos.json')
 }

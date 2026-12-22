@@ -1,4 +1,6 @@
 import { motion, useReducedMotion } from 'motion/react'
+import { useContext, useState } from 'react'
+import { LogoContext } from '../app/LogoContext.ts'
 import type { Player } from '../data/types.ts'
 import { ratingTier, tierClasses } from '../ui/tiers.ts'
 import { PlayerImage } from './PlayerImage.tsx'
@@ -15,10 +17,10 @@ interface Props {
   layoutId?: string
 }
 
-const DIMS: Record<CardSize, { w: string; ovr: string; pos: string; name: string; stat: string; meta: string }> = {
-  sm: { w: 'w-[76px]', ovr: 'text-lg', pos: 'text-[9px]', name: 'text-[10px]', stat: '', meta: '' },
-  md: { w: 'w-[150px]', ovr: 'text-3xl', pos: 'text-xs', name: 'text-sm', stat: 'text-[10px]', meta: 'text-[9px]' },
-  lg: { w: 'w-[210px]', ovr: 'text-5xl', pos: 'text-sm', name: 'text-lg', stat: 'text-xs', meta: 'text-[11px]' },
+const DIMS: Record<CardSize, { w: string; ovr: string; pos: string; name: string; stat: string; meta: string; logo: string }> = {
+  sm: { w: 'w-[76px]', ovr: 'text-lg', pos: 'text-[9px]', name: 'text-[10px]', stat: '', meta: '', logo: 'w-3.5' },
+  md: { w: 'w-[150px]', ovr: 'text-3xl', pos: 'text-xs', name: 'text-sm', stat: 'text-[10px]', meta: 'text-[9px]', logo: 'w-5' },
+  lg: { w: 'w-[210px]', ovr: 'text-5xl', pos: 'text-sm', name: 'text-lg', stat: 'text-xs', meta: 'text-[11px]', logo: 'w-7' },
 }
 
 function statRows(p: Player): [string, number][] {
@@ -31,6 +33,15 @@ function statRows(p: Player): [string, number][] {
     return [['PAC', f.pac], ['DRI', f.dri], ['SHO', f.sho], ['DEF', f.def], ['PAS', f.pas], ['PHY', f.phy]]
   }
   return []
+}
+
+function Badge({ url, title, className }: { url: string | null; title: string; className: string }) {
+  const [failed, setFailed] = useState(false)
+  if (!url || failed) return null
+  return (
+    <img src={url} alt={title} title={title} loading="lazy" crossOrigin="anonymous" referrerPolicy="no-referrer" draggable={false}
+      className={`mt-1 object-contain drop-shadow ${className}`} onError={() => setFailed(true)} />
+  )
 }
 
 function CardBack({ visible }: { visible: boolean }) {
@@ -46,6 +57,9 @@ function CardBack({ visible }: { visible: boolean }) {
 export function PlayerCard({ player, size, imageUrl = null, faceDown = false, onClick, highlight = false, layoutId }: Props) {
   const reduce = useReducedMotion()
   const d = DIMS[size]
+  const logos = useContext(LogoContext)
+  const clubUrl = logos.club(player.club, player.league)
+  const flagUrl = logos.nation(player.nation)
   const tier = ratingTier(player.overall)
   const small = size === 'sm'
   const stats = small ? [] : statRows(player)
@@ -70,6 +84,8 @@ export function PlayerCard({ player, size, imageUrl = null, faceDown = false, on
             <div className="z-10 flex w-[30%] flex-col items-center leading-none">
               <span className={`${d.ovr} font-black tabular-nums`}>{player.overall}</span>
               <span className={`${d.pos} mt-0.5 font-bold uppercase`}>{player.positions[0]}</span>
+              {!small && <Badge url={flagUrl} title={player.nation} className={`${d.logo} rounded-sm`} />}
+              <Badge url={clubUrl} title={player.club} className={d.logo} />
             </div>
             <div className="absolute inset-y-0 right-0 flex w-[78%] items-end justify-center">
               <PlayerImage src={imageUrl} alt={player.name} className="h-full w-full drop-shadow-[0_4px_6px_rgba(0,0,0,.45)]" />
@@ -83,7 +99,7 @@ export function PlayerCard({ player, size, imageUrl = null, faceDown = false, on
                   <div key={k} className="flex justify-between"><span>{v}</span><span className="opacity-70">{k}</span></div>
                 ))}
               </div>
-              <div className={`relative z-10 mt-1 truncate text-center opacity-80 ${d.meta}`}>{player.club} · {player.nation}</div>
+              <div className={`relative z-10 mt-1 truncate text-center opacity-80 ${d.meta}`}>{player.club} · {player.league}</div>
             </>
           )}
         </motion.div>

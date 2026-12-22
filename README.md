@@ -27,6 +27,8 @@ Die Roh-CSVs liegen nur lokal (gitignored).
 - Neue Edition: CSV nach `raw-data/` legen, dann
   `node scripts/convert-players.ts --edition <id> --label "<Name>" --input <csv> --mapping ea`
 
+- Vereinslogos und Flaggen: `npm run data:logos` lädt sie von der EA-Ratings-API (`public/data/logos.json`).
+
 Alle Befehle in `draft-app/` ausführen.
 
 ## Tests
