@@ -6,6 +6,7 @@ import { imageUrl } from '../data/normalize.ts'
 import { BENCH_GROUP_LABEL } from '../draft/eligibility.ts'
 import type { DraftTarget } from '../draft/eligibility.ts'
 import { FAN_STAGGER_S, FLIP_STAGGER_S, WALKOUT_MS, isBigWalkout, isWalkout } from '../ui/tiers.ts'
+import { displayOrder } from '../ui/order.ts'
 import { PlayerCard } from './PlayerCard.tsx'
 
 interface Props {
@@ -32,6 +33,8 @@ export function PackReveal({ offers, target, imageTemplate, onPick }: Props) {
     const s = [best.nation, best.positions[0]!]
     return big ? [...s, best.club] : s
   }, [reduce, best, big])
+
+  const display = useMemo(() => displayOrder(offers), [offers])
 
   // flipOrder: aufsteigend nach Overall, die beste Karte zuletzt
   const flipRank = useMemo(() => {
@@ -94,11 +97,11 @@ export function PackReveal({ offers, target, imageTemplate, onPick }: Props) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === ' ') { e.preventDefault(); if (!allRevealed) skip(); return }
       const n = Number(e.key)
-      if (n >= 1 && n <= offers.length) pick(offers[n - 1]!.id)
+      if (n >= 1 && n <= offers.length) pick(display[n - 1]!.id)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [allRevealed, skip, pick, offers])
+  }, [allRevealed, skip, pick, offers.length, display])
 
   useEffect(() => () => clearAll(), [])
 
@@ -120,7 +123,7 @@ export function PackReveal({ offers, target, imageTemplate, onPick }: Props) {
       </motion.div>
 
       <div className="relative z-10 flex flex-wrap items-end justify-center gap-4 px-4">
-        {offers.map((p, i) => {
+        {display.map((p, i) => {
           const isChosen = chosen === p.id
           const other = chosen !== null && !isChosen
           const faceDown = (flipRank.get(p.id) ?? 0) >= revealed

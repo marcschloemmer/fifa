@@ -33,12 +33,13 @@ function statRows(p: Player): [string, number][] {
   return []
 }
 
-function CardBack() {
+function CardBack({ visible }: { visible: boolean }) {
+  const reduce = useReducedMotion()
   return (
-    <div className="absolute inset-0 grid place-items-center overflow-hidden rounded-2xl border-2 border-gold bg-slate-900 backface-hidden"
+    <motion.div initial={false} animate={{ opacity: visible ? 1 : 0 }} transition={{ duration: 0, delay: reduce ? 0 : 0.3 }} className="absolute inset-0 grid place-items-center overflow-hidden rounded-2xl border-2 border-gold bg-slate-900 backface-hidden"
       style={{ transform: 'rotateY(180deg)', backgroundImage: 'repeating-linear-gradient(45deg,#0f172a 0 8px,#1e293b 8px 16px)' }}>
       <div className="grid aspect-square w-1/2 place-items-center rounded-full border-2 border-gold/80 bg-slate-950/80 text-xl font-black tracking-tighter text-gold shadow-[0_0_24px_#f5c54255]">FC</div>
-    </div>
+    </motion.div>
   )
 }
 
@@ -63,7 +64,8 @@ export function PlayerCard({ player, size, imageUrl = null, faceDown = false, on
         transition={{ duration: reduce ? 0 : 0.6, ease: 'easeInOut' }}
         style={reduce && faceDown ? { opacity: 0 } : undefined}
       >
-        <div className={`absolute inset-0 flex flex-col overflow-hidden rounded-2xl p-[6%] backface-hidden ${tierClasses(tier)} ${highlight ? 'ring-4 ring-gold shadow-[0_0_32px_#f5c542aa]' : 'shadow-lg shadow-black/50'}`}>
+        <motion.div initial={false} animate={{ opacity: faceDown ? 0 : 1 }} transition={{ duration: 0, delay: reduce ? 0 : 0.3 }}
+          className={`absolute inset-0 flex flex-col overflow-hidden rounded-2xl p-[6%] backface-hidden ${tierClasses(tier)} ${highlight ? 'ring-4 ring-gold shadow-[0_0_32px_#f5c542aa]' : 'shadow-lg shadow-black/50'}`}>
           <div className="relative z-10 flex min-h-0 flex-1">
             <div className="z-10 flex w-[30%] flex-col items-center leading-none">
               <span className={`${d.ovr} font-black tabular-nums`}>{player.overall}</span>
@@ -84,8 +86,8 @@ export function PlayerCard({ player, size, imageUrl = null, faceDown = false, on
               <div className={`relative z-10 mt-1 truncate text-center opacity-80 ${d.meta}`}>{player.club} · {player.nation}</div>
             </>
           )}
-        </div>
-        <CardBack />
+        </motion.div>
+        <CardBack visible={faceDown} />
       </motion.div>
     </motion.div>
   )
