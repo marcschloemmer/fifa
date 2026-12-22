@@ -1,7 +1,7 @@
 export type Tier = 'bronze' | 'silver' | 'gold' | 'rare'
 
 /** Zentrale Effektdauern (ms), damit sie leicht anpassbar sind. */
-export const WALKOUT_MS = { big: 2400, normal: 1400 } as const
+export const WALKOUT_MS = 2100
 export const FLIP_STAGGER_S = 0.18
 export const FLIP_S = 0.45 // Dauer der Kartendrehung
 export const FAN_STAGGER_S = 0.08

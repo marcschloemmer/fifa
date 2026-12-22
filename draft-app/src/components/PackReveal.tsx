@@ -17,6 +17,23 @@ interface Props {
   onPick: (id: string) => void
 }
 
+const GOLD_COLORS = ['#f5c542', '#fde68a', '#ffffff']
+
+function cannons() {
+  confetti({ particleCount: 120, angle: 60, spread: 70, startVelocity: 65, origin: { x: 0, y: 0.75 }, colors: GOLD_COLORS })
+  confetti({ particleCount: 120, angle: 120, spread: 70, startVelocity: 65, origin: { x: 1, y: 0.75 }, colors: GOLD_COLORS })
+}
+
+function celebrate(big: boolean) {
+  if (!big) {
+    confetti({ particleCount: 140, spread: 90, origin: { y: 0.55 }, colors: GOLD_COLORS })
+    return
+  }
+  // ab 90: Seitenkanonen + Sternen-Burst in der Mitte
+  cannons()
+  confetti({ particleCount: 60, spread: 360, startVelocity: 35, scalar: 1.4, shapes: ['star'], origin: { y: 0.45 }, colors: ['#f5c542', '#fff7cc'] })
+}
+
 function targetLabel(t: DraftTarget): string {
   return t.kind === 'slot' ? `Position ${t.position}` : `Bank · ${BENCH_GROUP_LABEL[t.group]}`
 }
@@ -34,8 +51,8 @@ export function PackReveal({ offers, target, imageTemplate, onPick }: Props) {
     const flag: WalkStep = { img: logos.nation(best.nation), text: best.nation, round: true }
     const club: WalkStep = { img: logos.club(best.club, best.league), text: best.club }
     const pos: WalkStep = { img: null, text: best.positions[0]! }
-    return big ? [flag, pos, club] : [flag, club]
-  }, [reduce, best, big, logos])
+    return [flag, pos, club]
+  }, [reduce, best, logos])
   const [walkImgFailed, setWalkImgFailed] = useState<Set<number>>(new Set())
 
   useEffect(() => {
@@ -71,14 +88,15 @@ export function PackReveal({ offers, target, imageTemplate, onPick }: Props) {
     }
     let t = offers.length * FAN_STAGGER_S * 1000 + FAN_SETTLE_MS
     if (walkSteps.length > 0) {
-      const per = WALKOUT_MS[big ? 'big' : 'normal'] / walkSteps.length
+      const per = WALKOUT_MS / walkSteps.length
       walkSteps.forEach((_, i) => at(t + i * per, () => setWalkStep(i)))
-      t += WALKOUT_MS[big ? 'big' : 'normal']
+      t += WALKOUT_MS
       at(t, () => {
         setWalkStep(-1)
         setFlash(true)
-        confetti({ particleCount: 140, spread: 90, origin: { y: 0.55 }, colors: ['#f5c542', '#fde68a', '#ffffff'] })
+        celebrate(big)
       })
+      if (big) at(t + 350, cannons)
       at(t + 450, () => setFlash(false))
       t += 500
     }
@@ -171,7 +189,7 @@ export function PackReveal({ offers, target, imageTemplate, onPick }: Props) {
                 onError={() => setWalkImgFailed((prev) => new Set(prev).add(walkStep))}
                 className={`h-44 w-auto object-contain drop-shadow-[0_0_40px_#f5c542] sm:h-56 ${walkSteps[walkStep]!.round ? 'rounded-xl' : ''}`} />
             ) : (
-              <div className={`text-center text-7xl font-black uppercase tracking-tight sm:text-8xl ${big ? 'text-gold drop-shadow-[0_0_44px_#f5c542]' : 'text-gold drop-shadow-[0_0_30px_#f5c542]'}`}>
+              <div className={`text-center text-7xl font-black uppercase tracking-tight sm:text-8xl text-gold drop-shadow-[0_0_30px_#f5c542]`}>
                 {walkSteps[walkStep]!.text}
               </div>
             )}
