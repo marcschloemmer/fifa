@@ -14,6 +14,7 @@ import type { DraftApi } from '../app/useDraft.ts'
 interface Props { state: DraftState; dataset: Dataset; byId: Map<string, Player>; api: DraftApi }
 
 export function TeamScreen({ state, dataset, byId, api }: Props) {
+  const canAct = api.canAct ?? true
   const p = currentParticipant(state)
   const formation = getFormation(p.formationId!)
   const targets = availableTargets(state)
@@ -28,12 +29,17 @@ export function TeamScreen({ state, dataset, byId, api }: Props) {
     <LayoutGroup>
       <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[1fr_340px]">
         <div>
+          {!canAct && (
+            <div className="mb-4 rounded-xl border border-white/15 bg-slate-900/80 px-4 py-2 text-center font-bold text-white/80">
+              Warte auf <span className="text-gold">{p.name}</span> …
+            </div>
+          )}
           <h2 className="mb-4 text-center text-2xl font-black uppercase tracking-tight">
             <span className="text-gold">{p.name}</span> · {formation.name}
           </h2>
           <Pitch
             formation={formation} lineup={p.lineup} byId={byId} imageTemplate={dataset.imageTemplate} shared
-            selectable={state.phase === 'target' ? slotTargets : []}
+            selectable={canAct && state.phase === 'target' ? slotTargets : []}
             onSelectSlot={(slotId) => {
               const t = targets.find((x) => x.kind === 'slot' && x.slotId === slotId)
               if (t) api.pickTarget(t)
@@ -52,9 +58,10 @@ export function TeamScreen({ state, dataset, byId, api }: Props) {
               <div className="mb-3 text-center text-sm font-black uppercase tracking-widest text-gold">Bankplatz wählen</div>
               <div className="grid grid-cols-2 gap-3">
                 {(Object.keys(BENCH_GROUPS) as BenchGroup[]).map((g) => (
-                  <motion.button key={g} type="button" whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.97 }}
+                  <motion.button key={g} type="button" disabled={!canAct}
+                    whileHover={canAct ? { scale: 1.05 } : undefined} whileTap={canAct ? { scale: 0.97 } : undefined}
                     onClick={() => api.pickTarget({ kind: 'bench', group: g })}
-                    className="cursor-pointer rounded-xl border-2 border-gold bg-slate-900 px-3 py-5 text-center font-black uppercase shadow-[0_0_18px_#f5c54233] hover:bg-gold/15">
+                    className="cursor-pointer rounded-xl disabled:cursor-default disabled:opacity-50 border-2 border-gold bg-slate-900 px-3 py-5 text-center font-black uppercase shadow-[0_0_18px_#f5c54233] hover:bg-gold/15">
                     {BENCH_GROUP_LABEL[g]}
                     <div className="mt-1 text-xs font-semibold normal-case text-white/60">{groupCount(g)} auf der Bank</div>
                   </motion.button>
@@ -86,7 +93,8 @@ export function TeamScreen({ state, dataset, byId, api }: Props) {
       <AnimatePresence>
         {picking && offers.length > 0 && (
           <PackReveal key={state.offers.join(',')} offers={offers} target={state.target!} imageTemplate={dataset.imageTemplate}
-            onPick={api.pickPlayer} jokers={jokersLeft(state, currentParticipant(state))} onReroll={api.reroll} />
+            onPick={api.pickPlayer} jokers={jokersLeft(state, currentParticipant(state))} onReroll={api.reroll}
+            canPick={canAct} chooserName={p.name} />
         )}
       </AnimatePresence>
     </LayoutGroup>

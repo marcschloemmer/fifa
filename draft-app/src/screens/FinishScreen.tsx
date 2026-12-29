@@ -13,7 +13,7 @@ import { PlayerCard } from '../components/PlayerCard.tsx'
 import { allTeamsToText } from '../ui/exportText.ts'
 import type { DraftApi } from '../app/useDraft.ts'
 
-interface Props { state: DraftState; dataset: Dataset; byId: Map<string, Player>; api: DraftApi }
+interface Props { state: DraftState; dataset: Dataset; byId: Map<string, Player>; api: DraftApi; online?: boolean }
 
 const PODIUM = [
   { place: 1, h: 'h-48', cls: 'from-yellow-200 via-amber-400 to-yellow-600 text-amber-950' },
@@ -21,7 +21,7 @@ const PODIUM = [
   { place: 3, h: 'h-28', cls: 'from-amber-600 to-amber-900 text-amber-50' },
 ] as const
 
-export function FinishScreen({ state, dataset, byId, api }: Props) {
+export function FinishScreen({ state, dataset, byId, api, online = false }: Props) {
   const reduce = useReducedMotion()
   const [tab, setTab] = useState(0)
   const sheet = useRef<HTMLDivElement>(null)
@@ -125,8 +125,13 @@ export function FinishScreen({ state, dataset, byId, api }: Props) {
       <div className="mt-10 flex flex-wrap justify-center gap-3">
         <button type="button" onClick={copyText} className="rounded-xl bg-gold px-6 py-3 font-bold text-slate-950 shadow-[0_0_24px_#f5c54266] transition hover:scale-105">Als Text kopieren</button>
         <button type="button" onClick={saveImage} className="rounded-xl bg-gold px-6 py-3 font-bold text-slate-950 shadow-[0_0_24px_#f5c54266] transition hover:scale-105">Als Bild speichern</button>
-        <button type="button" onClick={() => { if (confirm('Neuen Draft starten? Die aktuellen Teams gehen verloren.')) api.reset() }}
-          className="rounded-xl border border-alert/60 px-6 py-3 font-bold text-alert transition hover:bg-alert/15">Neuer Draft</button>
+        {online ? (
+          <button type="button" onClick={api.reset}
+            className="rounded-xl border border-white/30 px-6 py-3 font-bold text-white/80 transition hover:bg-white/10">Zur Startseite</button>
+        ) : (
+          <button type="button" onClick={() => { if (confirm('Neuen Draft starten? Die aktuellen Teams gehen verloren.')) api.reset() }}
+            className="rounded-xl border border-alert/60 px-6 py-3 font-bold text-alert transition hover:bg-alert/15">Neuer Draft</button>
+        )}
       </div>
 
       <ExportSheet ref={sheet} participants={state.participants} byId={byId} editionLabel={dataset.label} dateLabel={dateLabel} />

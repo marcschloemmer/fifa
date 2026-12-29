@@ -6,19 +6,25 @@ import type { DraftState } from '../draft/engine.ts'
 const AUTO_CLOSE_MS = 1200
 const AGAIN_CLOSE_MS = 900
 
-interface Props { state: DraftState | null; pastLength: number }
+interface Props {
+  state: DraftState | null
+  pastLength: number
+  mySeatParticipantId?: string | null  // Online: eigener Teilnehmer → „Du bist dran!“
+  suppressInitial?: boolean            // Online: beim ersten Laden keine Einblendung
+}
 
-export function TurnIntro({ state, pastLength }: Props) {
+export function TurnIntro({ state, pastLength, mySeatParticipantId = null, suppressInitial = false }: Props) {
   const reduce = useReducedMotion()
   const key = state && state.phase !== 'finished' ? `${state.phase === 'formation' ? 0 : state.round}:${state.turn}` : null
-  const [prev, setPrev] = useState<{ key: string | null; pastLength: number; pid: string | null }>({ key: null, pastLength: 0, pid: null })
+  const [prev, setPrev] = useState<{ key: string | null; pastLength: number; pid: string | null; seen: boolean }>({ key: null, pastLength: 0, pid: null, seen: false })
   const [show, setShow] = useState<{ again: boolean } | null>(null)
 
   // Zustand während des Renderns anpassen (kein Effekt nötig)
   if (key !== prev.key) {
     const pid = state && key ? currentParticipant(state).id : null
-    setPrev({ key, pastLength, pid })
-    if (key && pastLength >= prev.pastLength) setShow({ again: pid === prev.pid })
+    setPrev({ key, pastLength, pid, seen: prev.seen || key !== null })
+    const initial = !prev.seen && suppressInitial
+    if (key && !initial && pastLength >= prev.pastLength) setShow({ again: pid === prev.pid })
     if (!key) setShow(null)
   } else if (pastLength !== prev.pastLength) {
     setPrev({ ...prev, pastLength })
@@ -45,7 +51,7 @@ export function TurnIntro({ state, pastLength }: Props) {
               className="pointer-events-none absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-gold/40 to-transparent" />
           )}
           <div className="text-center">
-            <div className="mb-3 text-lg font-bold uppercase tracking-[0.4em] text-white/60">{show.again ? 'Nochmal du!' : 'Am Zug'}</div>
+            <div className="mb-3 text-lg font-bold uppercase tracking-[0.4em] text-white/60">{mySeatParticipantId !== null && currentParticipant(state).id === mySeatParticipantId ? 'Du bist dran!' : show.again ? 'Nochmal du!' : 'Am Zug'}</div>
             <motion.div
               initial={reduce ? { opacity: 0 } : { scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
               transition={reduce ? { duration: 0.2 } : { type: 'spring', stiffness: 260, damping: 16 }}

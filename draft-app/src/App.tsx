@@ -5,11 +5,19 @@ import { LogoContext } from './app/LogoContext.ts'
 import { EMPTY_LOGOS, buildLogoLookup } from './data/logos.ts'
 import type { LogoLookup } from './data/logos.ts'
 import { useDraft } from './app/useDraft.ts'
+import type { DraftApi } from './app/useDraft.ts'
+import { useOnlineDraft } from './app/useOnlineDraft.ts'
+import type { OnlineInfo } from './app/useOnlineDraft.ts'
+import { Draw } from './components/Draw.tsx'
+import type { DrawItem } from './components/Draw.tsx'
+import { firebaseStore } from './net/firebaseStore.ts'
+import { parseHash } from './net/room.ts'
 import { DraftHeader } from './components/DraftHeader.tsx'
 import { Toast } from './components/Toast.tsx'
 import { TurnIntro } from './components/TurnIntro.tsx'
 import { FinishScreen } from './screens/FinishScreen.tsx'
 import { FormationScreen } from './screens/FormationScreen.tsx'
+import { LobbyScreen } from './screens/LobbyScreen.tsx'
 import { SetupScreen } from './screens/SetupScreen.tsx'
 import { TeamScreen } from './screens/TeamScreen.tsx'
 import type { ReactNode } from 'react'
@@ -29,8 +37,10 @@ function Message({ children }: { children: ReactNode }) {
   return <div className="grid min-h-[60vh] place-items-center px-4 text-center text-xl font-semibold text-white/80">{children}</div>
 }
 
-function App() {
-  const api = useDraft()
+const BTN = 'rounded-xl bg-gold px-6 py-3 font-bold text-slate-950'
+
+// Gemeinsame Darstellung für lokalen und Online-Modus
+function DraftView({ api, online }: { api: DraftApi; online?: OnlineInfo }) {
   const [logos, setLogos] = useState<LogoLookup>(EMPTY_LOGOS)
   useEffect(() => {
     loadLogos().then((f) => setLogos(buildLogoLookup(f))).catch(() => {})
@@ -38,8 +48,36 @@ function App() {
   const { session, dataset } = api
   const state = session?.current ?? null
 
+  // Online: Auslosung einmalig zeigen, wenn die Lobby live miterlebt wurde
+  const inLobby = !!online?.room && online.room.sessionJson === null
+  const [lobbySeen, setLobbySeen] = useState(false)
+  const [draw, setDraw] = useState<DrawItem[] | 'done' | null>(null)
+  if (inLobby && !lobbySeen) setLobbySeen(true)
+  if (online && lobbySeen && state && draw === null) setDraw(state.participants.map((p) => ({ id: p.id, name: p.name })))
+  const drawing = Array.isArray(draw)
+
+  const copy = (text: string, okMessage: string) => {
+    navigator.clipboard.writeText(text).then(() => api.notify(okMessage), () => api.notify('Kopieren nicht möglich – Zwischenablage blockiert'))
+  }
+
   let screen: { id: string; node: ReactNode }
-  if (api.loadError) {
+  if (online && !online.loaded) {
+    screen = { id: 'connecting', node: <Message>Verbinde mit dem Draft …</Message> }
+  } else if (online && !online.room) {
+    screen = {
+      id: 'missing',
+      node: (
+        <Message>
+          <div className="flex flex-col items-center gap-4">
+            <div>Diesen Draft gibt es nicht (mehr).</div>
+            <button type="button" onClick={online.leave} className={BTN}>Zur Startseite</button>
+          </div>
+        </Message>
+      ),
+    }
+  } else if (online && inLobby) {
+    screen = { id: 'lobby', node: <LobbyScreen online={online} onCopy={copy} /> }
+  } else if (api.loadError) {
     screen = {
       id: 'error',
       node: <Message><div className="rounded-2xl border border-alert/50 bg-alert/10 p-8">Keine Spielerdaten gefunden – siehe README (npm run data:fc27)<div className="mt-2 text-sm text-white/50">{api.loadError}</div></div></Message>,
@@ -64,29 +102,66 @@ function App() {
         : <Message>Lade Spielerdaten …</Message>,
     }
   } else if (state.phase === 'finished') {
-    screen = { id: 'finish', node: <FinishScreen state={state} dataset={dataset} byId={api.playersById} api={api} /> }
+    screen = { id: 'finish', node: <FinishScreen state={state} dataset={dataset} byId={api.playersById} api={api} online={!!online} /> }
   } else {
     screen = {
       id: state.phase === 'formation' ? 'formation' : 'team',
       node: state.phase === 'formation'
-        ? <FormationScreen state={state} onPick={api.pickFormation} />
+        ? <FormationScreen state={state} onPick={api.pickFormation} canAct={api.canAct ?? true} />
         : <TeamScreen state={state} dataset={dataset} byId={api.playersById} api={api} />,
     }
   }
 
-  const showHeader = state && dataset && state.phase !== 'finished'
+  const showHeader = state && dataset && state.phase !== 'finished' && !(online && inLobby)
+  const spectator = !!online?.room && online.mySeat === null && state !== null
   return (
     <LogoContext value={logos}>
     <div className={BG}>
-      {showHeader && <DraftHeader state={state} editionLabel={dataset.label} canUndo={(session?.past.length ?? 0) > 0} onUndo={api.undo} />}
+      {showHeader && (
+        <DraftHeader state={state} editionLabel={dataset.label} canUndo={api.canUndo ?? (session?.past.length ?? 0) > 0} onUndo={api.undo}
+          onlineLabel={online ? `Online · Raum ${online.roomId}` : undefined}
+          onCopyLink={online ? () => copy(online.link, 'Link kopiert – jetzt in Teams schicken') : undefined} />
+      )}
+      {spectator && (
+        <div className="mx-auto mt-4 max-w-3xl rounded-xl border border-white/15 bg-slate-900/80 px-4 py-2 text-center font-bold text-white/80">
+          Alle Plätze sind belegt. Zuschauen ist möglich.
+        </div>
+      )}
       <AnimatePresence mode="wait">
         <Fade key={screen.id}>{screen.node}</Fade>
       </AnimatePresence>
-      <TurnIntro state={dataset ? state : null} pastLength={session?.past.length ?? 0} />
+      <TurnIntro state={dataset && !drawing && !(online && inLobby) ? state : null} pastLength={session?.past.length ?? 0}
+        mySeatParticipantId={online && online.mySeat !== null ? `p${online.mySeat + 1}` : null}
+        suppressInitial={!!online && !lobbySeen} />
+      <AnimatePresence>
+        {Array.isArray(draw) && <Draw final={draw} onDone={() => setDraw('done')} />}
+      </AnimatePresence>
       <Toast message={api.error} onClose={api.clearError} />
     </div>
     </LogoContext>
   )
+}
+
+function LocalApp() {
+  const api = useDraft()
+  return <DraftView api={api} />
+}
+
+function OnlineApp({ roomId, token }: { roomId: string; token: string | null }) {
+  const [store] = useState(() => firebaseStore())
+  const api = useOnlineDraft(roomId, token, store)
+  return <DraftView api={api} online={api.online} />
+}
+
+function App() {
+  const [hash, setHash] = useState(() => location.hash)
+  useEffect(() => {
+    const onHash = () => setHash(location.hash)
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+  const room = parseHash(hash)
+  return room ? <OnlineApp key={`${room.roomId}:${room.token ?? ''}`} roomId={room.roomId} token={room.token} /> : <LocalApp />
 }
 
 export default App

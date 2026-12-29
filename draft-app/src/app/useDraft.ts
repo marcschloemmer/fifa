@@ -32,28 +32,37 @@ export interface DraftApi {
   reset: () => void
   datasetFailed: boolean
   retryDataset: () => void
+  canAct?: boolean    // fehlt = true (lokaler Modus)
+  canUndo?: boolean   // fehlt = session.past.length > 0
 }
 
 const EMPTY: Map<string, Player> = new Map()
 
-export function useDraft(): DraftApi {
+export interface DatasetState {
+  index: DatasetIndexEntry[] | null
+  loadError: string | null
+  dataset: Dataset | null
+  datasetLoading: boolean
+  datasetFailed: boolean
+  playersById: Map<string, Player>
+  edition: string | null
+  retryDataset: () => void
+  clearFailed: () => void
+}
+
+// Lädt index.json und den Datensatz der gewünschten Edition (ohne Wunsch: neueste, falls fallbackToNewest)
+export function useDataset(preferred: string | null, fallbackToNewest: boolean, setError: (msg: string) => void): DatasetState {
   const [index, setIndex] = useState<DatasetIndexEntry[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [loaded, setLoaded] = useState<Dataset | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
-  const [wanted, setWanted] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
-  const [session, setSession] = useState<DraftSession | null>(null)
-  const sessionRef = useRef<DraftSession | null>(null)
-  const [saved, setSaved] = useState<DraftSession | null>(() => loadSession(localStorage))
-  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     loadIndex().then(setIndex).catch((e: unknown) => setLoadError(e instanceof Error ? e.message : String(e)))
   }, [])
 
-  // Aktive Edition: laufender Draft > Auswahl im Setup > neueste Edition
-  const effective = session?.current.config.edition ?? wanted ?? index?.[0]?.edition ?? null
+  const effective = preferred ?? (fallbackToNewest ? index?.[0]?.edition ?? null : null)
 
   useEffect(() => {
     if (!index || !effective) return
@@ -72,19 +81,34 @@ export function useDraft(): DraftApi {
         setError(e instanceof Error ? e.message : String(e))
       })
     return () => { cancelled = true }
-  }, [index, effective, reloadKey])
+  }, [index, effective, reloadKey, setError])
 
   const dataset = loaded && loaded.edition === effective ? loaded : null
   const datasetLoading = effective !== null && dataset === null && failed !== effective
   const datasetFailed = effective !== null && failed === effective
-  const selectEdition = useCallback((e: string) => { setFailed(null); setWanted(e) }, [])
   const retryDataset = useCallback(() => { setFailed(null); setReloadKey((k) => k + 1) }, [])
+  const clearFailed = useCallback(() => setFailed(null), [])
+  const playersById = useMemo(() => (dataset ? new Map(dataset.players.map((p) => [p.id, p])) : EMPTY), [dataset])
+  return { index, loadError, dataset, datasetLoading, datasetFailed, playersById, edition: effective, retryDataset, clearFailed }
+}
+
+export function useDraft(): DraftApi {
+  const [wanted, setWanted] = useState<string | null>(null)
+  const [session, setSession] = useState<DraftSession | null>(null)
+  const sessionRef = useRef<DraftSession | null>(null)
+  const [saved, setSaved] = useState<DraftSession | null>(() => loadSession(localStorage))
+  const [error, setError] = useState<string | null>(null)
+
+  // Aktive Edition: laufender Draft > Auswahl im Setup > neueste Edition
+  const ds = useDataset(session?.current.config.edition ?? wanted, true, setError)
+  const { index, loadError, dataset, datasetLoading, datasetFailed, playersById, retryDataset, clearFailed } = ds
+  const effective = ds.edition
+  const selectEdition = useCallback((e: string) => { clearFailed(); setWanted(e) }, [clearFailed])
   const commit = useCallback((next: DraftSession) => {
     sessionRef.current = next
     setSession(next)
     saveSession(localStorage, next)
   }, [])
-  const playersById = useMemo(() => (dataset ? new Map(dataset.players.map((p) => [p.id, p])) : EMPTY), [dataset])
 
   const run = useCallback((fn: (s: DraftState) => DraftState) => {
     const cur = sessionRef.current

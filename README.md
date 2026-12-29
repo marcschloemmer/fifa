@@ -45,6 +45,25 @@ Einmalig in GitHub unter *Settings → Pages → Build and deployment → Source
 
 `raw-data/` wird nie veröffentlicht (gitignored), nur `public/data/*.json`.
 
+## Online-Draft
+
+Jeder spielt am eigenen Gerät, asynchron – wer am Zug ist, hat unbegrenzt Zeit (auch bis zum nächsten Tag).
+
+1. Auf der Startseite „Online (jeder am eigenen Gerät)“ wählen, Teilnehmerzahl (2–10) und eigenen Namen eingeben, „Online-Draft erstellen“.
+2. Den Raum-Link kopieren und z. B. in Teams schicken.
+3. Die anderen öffnen den Link, geben ihren Namen ein und klicken „Platz nehmen“. Sind alle Plätze belegt, startet der Draft automatisch.
+4. Jeder zieht, wenn er dran ist; der Tab-Titel zeigt „● Du bist dran“. Tab schließen und später weitermachen ist jederzeit möglich – der Stand liegt in Firebase. Für ein anderes Gerät gibt es den persönlichen Link (nicht weitergeben).
+
+Der Ersteller darf jeden Zug rückgängig machen, alle anderen nur ihren eigenen letzten Zug.
+
+Technik: Firebase Realtime Database im Projekt `draft-simulator-223e6` (europe-west1) mit anonymer Anmeldung (in der Firebase-Konsole unter *Authentication → Sign-in method → Anonym* aktivieren). Jeder Zug läuft als Transaktion auf `rooms/<raumcode>`. Die Firebase-Web-Konfiguration in `draft-app/src/net/firebaseConfig.ts` darf öffentlich sein – der Schutz erfolgt über die Datenbankregeln:
+
+```json
+{ "rules": { ".read": false, ".write": false, "rooms": { "$roomId": { ".read": "auth != null && $roomId.length >= 8", ".write": "auth != null && $roomId.length >= 8" } } } }
+```
+
+Alte Räume werden nicht automatisch gelöscht; bei Bedarf in der Firebase-Konsole unter `rooms` entfernen.
+
 ## Hinweis
 
-Spielerdaten und Bilder gehören EA. Nur privat nutzen, nicht öffentlich hosten.
+Spieler- und Bilddaten stammen aus öffentlichen EA-Quellen (Ratings-Seite/API) und gehören EA.

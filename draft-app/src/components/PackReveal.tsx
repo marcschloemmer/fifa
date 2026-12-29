@@ -17,6 +17,8 @@ interface Props {
   onPick: (id: string) => void
   jokers: number              // übrige Joker des Spielers am Zug
   onReroll: () => void
+  canPick?: boolean           // false: nur zuschauen (Online, jemand anderes ist dran)
+  chooserName?: string
 }
 
 const GOLD_COLORS = ['#f5c542', '#fde68a', '#ffffff']
@@ -40,7 +42,7 @@ function targetLabel(t: DraftTarget): string {
   return t.kind === 'slot' ? `Position ${t.position}` : `Bank · ${BENCH_GROUP_LABEL[t.group]}`
 }
 
-export function PackReveal({ offers, target, imageTemplate, onPick, jokers, onReroll }: Props) {
+export function PackReveal({ offers, target, imageTemplate, onPick, jokers, onReroll, canPick = true, chooserName = '' }: Props) {
   const reduce = !!useReducedMotion()
   const best = offers.reduce((a, b) => (b.overall > a.overall ? b : a), offers[0]!)
   const big = isBigWalkout(best.overall)
@@ -117,12 +119,12 @@ export function PackReveal({ offers, target, imageTemplate, onPick, jokers, onRe
   }, [offers.length])
 
   const pick = useCallback((id: string) => {
-    if (chosen || !flipRank.has(id) || flipRank.get(id)! >= revealed) return
+    if (!canPick || chosen || !flipRank.has(id) || flipRank.get(id)! >= revealed) return
     setChosen(id)
     timers.current.push(setTimeout(() => { if (presentRef.current) onPick(id) }, reduce ? 0 : PICK_MS))
-  }, [chosen, flipRank, revealed, reduce, onPick])
+  }, [canPick, chosen, flipRank, revealed, reduce, onPick])
 
-  const canReroll = allRevealed && !chosen && !rerolling && jokers > 0
+  const canReroll = canPick && allRevealed && !chosen && !rerolling && jokers > 0
   const reroll = useCallback(() => {
     if (!canReroll) return
     setRerolling(true)
@@ -133,12 +135,13 @@ export function PackReveal({ offers, target, imageTemplate, onPick, jokers, onRe
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'j' || e.key === 'J') { reroll(); return }
       if (e.key === ' ') { e.preventDefault(); if (!allRevealed) skip(); return }
+      if (!canPick) return
       const n = Number(e.key)
       if (n >= 1 && n <= offers.length) pick(display[n - 1]!.id)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [allRevealed, skip, pick, reroll, offers.length, display])
+  }, [allRevealed, skip, pick, reroll, offers.length, display, canPick])
 
   useEffect(() => () => clearAll(), [])
 
@@ -156,7 +159,7 @@ export function PackReveal({ offers, target, imageTemplate, onPick, jokers, onRe
         onClick={() => { if (!allRevealed) skip() }} />
 
       <motion.div className="relative z-10 mb-6 text-center" initial={{ opacity: 0, y: -10 }} animate={{ opacity: chosen ? 0 : 1, y: 0 }}>
-        <div className="text-sm font-bold uppercase tracking-[0.35em] text-white/60">Wähle deinen Spieler</div>
+        <div className="text-sm font-bold uppercase tracking-[0.35em] text-white/60">{canPick ? 'Wähle deinen Spieler' : `${chooserName} wählt …`}</div>
         <div className="text-4xl font-black uppercase tracking-tight text-gold">{targetLabel(target)}</div>
       </motion.div>
 
@@ -170,14 +173,14 @@ export function PackReveal({ offers, target, imageTemplate, onPick, jokers, onRe
               initial={reduce ? { opacity: 0 } : { y: 320, opacity: 0, rotate: spread(i) }}
               animate={other ? { y: 200, opacity: 0 } : { y: 0, opacity: walkStep >= 0 ? 0.35 : 1, rotate: 0, scale: isChosen ? 1.1 : 1 }}
               transition={other ? { duration: 0.4 } : { delay: chosen ? 0 : i * FAN_STAGGER_S, type: 'spring', stiffness: 160, damping: 18 }}
-              whileHover={!faceDown && !chosen && !reduce ? { y: -14 } : undefined}
+              whileHover={canPick && !faceDown && !chosen && !reduce ? { y: -14 } : undefined}
             >
               <PlayerCard
                 player={p} size="lg" faceDown={faceDown} imageUrl={imageUrl(imageTemplate, p.id)}
-                layoutId={`player-${p.id}`} onClick={() => pick(p.id)}
+                layoutId={`player-${p.id}`} onClick={canPick ? () => pick(p.id) : undefined}
                 highlight={isWalkout(best.overall) && allRevealed && !chosen && p.id === best.id}
               />
-              <span className={`grid size-7 place-items-center rounded-md border border-white/25 text-sm font-bold text-white/70 transition-opacity ${faceDown || chosen ? 'opacity-0' : ''}`}>{i + 1}</span>
+              <span className={`grid size-7 place-items-center rounded-md border border-white/25 text-sm font-bold text-white/70 transition-opacity ${faceDown || chosen || !canPick ? 'opacity-0' : ''}`}>{i + 1}</span>
             </motion.div>
           )
         })}

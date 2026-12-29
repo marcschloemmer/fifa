@@ -1,14 +1,14 @@
 import { currentParticipantIndex, totalRounds } from '../draft/engine.ts'
 import type { DraftState } from '../draft/engine.ts'
 
-interface Props { state: DraftState; editionLabel: string; canUndo: boolean; onUndo: () => void }
+interface Props { state: DraftState; editionLabel: string; canUndo: boolean; onUndo: () => void; onlineLabel?: string; onCopyLink?: () => void }
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
   return ((parts[0]?.[0] ?? '?') + (parts.length > 1 ? parts[parts.length - 1]![0]! : '')).toUpperCase()
 }
 
-export function DraftHeader({ state, editionLabel, canUndo, onUndo }: Props) {
+export function DraftHeader({ state, editionLabel, canUndo, onUndo, onlineLabel, onCopyLink }: Props) {
   const n = state.participants.length
   const total = totalRounds(state)
   const forward = state.phase === 'formation' || state.round % 2 === 1
@@ -22,6 +22,7 @@ export function DraftHeader({ state, editionLabel, canUndo, onUndo }: Props) {
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
         <div className="min-w-40">
           <div className="text-[11px] font-bold uppercase tracking-widest text-white/50">{editionLabel}</div>
+          {onlineLabel && <div className="text-[11px] font-bold uppercase tracking-widest text-neon">{onlineLabel}</div>}
           <div className="text-xl font-black uppercase tracking-tight tabular-nums">
             {state.phase === 'formation' ? 'Formationswahl' : `Runde ${Math.min(state.round, total)} / ${total}`}
           </div>
@@ -41,6 +42,12 @@ export function DraftHeader({ state, editionLabel, canUndo, onUndo }: Props) {
             )
           })}
         </div>
+        {onCopyLink && (
+          <button type="button" onClick={onCopyLink}
+            className="rounded-lg border border-white/30 px-3 py-2 text-sm font-bold text-white/80 transition hover:bg-white/10">
+            🔗 Link
+          </button>
+        )}
         <button type="button" onClick={onUndo} disabled={!canUndo}
           className="rounded-lg border border-alert/60 px-3 py-2 text-sm font-bold text-alert transition hover:bg-alert/15 disabled:cursor-not-allowed disabled:opacity-30">
           ↶ Rückgängig
