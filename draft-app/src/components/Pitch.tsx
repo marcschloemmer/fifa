@@ -20,7 +20,7 @@ export function Pitch({ formation, lineup, byId, imageTemplate, selectable = [],
     <div
       className="relative mx-auto aspect-[4/5] overflow-hidden rounded-3xl border-4 border-white/20 shadow-2xl"
       style={{
-        height: 'min(74vh, 760px)',
+        width: 'min(100%, calc(min(74vh, 760px) * 0.8))',
         backgroundImage: 'repeating-linear-gradient(0deg,#15803d 0 10%,#166534 10% 20%)',
       }}
     >
@@ -46,13 +46,13 @@ export function Pitch({ formation, lineup, byId, imageTemplate, selectable = [],
             ) : can ? (
               <button
                 type="button" onClick={() => onSelectSlot?.(s.id)} aria-label={`Position ${s.position} wählen`}
-                className="slot-pulse grid size-16 cursor-pointer place-items-center rounded-full border-2 border-neon bg-neon/15 text-neon transition hover:scale-110 hover:bg-neon/30"
+                className="slot-pulse grid size-12 cursor-pointer place-items-center rounded-full border-2 border-neon bg-neon/15 text-neon transition hover:scale-110 hover:bg-neon/30 sm:size-16"
               >
-                <span className="text-xl font-black leading-none">+</span>
+                <span className="text-lg font-black leading-none sm:text-xl">+</span>
                 <span className="text-[10px] font-bold leading-none">{s.position}</span>
               </button>
             ) : (
-              <div className="grid size-14 place-items-center rounded-full border-2 border-white/20 bg-slate-800/60 text-[10px] font-bold text-white/50">
+              <div className="grid size-11 place-items-center rounded-full border-2 border-white/20 bg-slate-800/60 text-[10px] font-bold text-white/50 sm:size-14">
                 {s.position}
               </div>
             )}

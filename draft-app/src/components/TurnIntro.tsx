@@ -55,7 +55,7 @@ export function TurnIntro({ state, pastLength, mySeatParticipantId = null, suppr
             <motion.div
               initial={reduce ? { opacity: 0 } : { scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
               transition={reduce ? { duration: 0.2 } : { type: 'spring', stiffness: 260, damping: 16 }}
-              className="text-7xl font-black uppercase tracking-tight text-gold drop-shadow-[0_0_30px_#f5c542aa] sm:text-8xl">
+              className="break-words px-4 text-5xl font-black uppercase tracking-tight text-gold drop-shadow-[0_0_30px_#f5c542aa] sm:text-8xl">
               {currentParticipant(state).name}
             </motion.div>
             <div className="mt-4 text-xl font-semibold tabular-nums text-white/80">

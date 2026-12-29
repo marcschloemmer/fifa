@@ -8,6 +8,7 @@ import { BENCH_GROUP_LABEL } from '../draft/eligibility.ts'
 import type { DraftTarget } from '../draft/eligibility.ts'
 import { FAN_SETTLE_MS, FAN_STAGGER_S, FLIP_STAGGER_S, PICK_MS, WALKOUT_MS, isBigWalkout, isWalkout } from '../ui/tiers.ts'
 import { displayOrder } from '../ui/order.ts'
+import { useNarrow } from '../ui/useNarrow.ts'
 import { PlayerCard } from './PlayerCard.tsx'
 
 interface Props {
@@ -44,6 +45,7 @@ function targetLabel(t: DraftTarget): string {
 
 export function PackReveal({ offers, target, imageTemplate, onPick, jokers, onReroll, canPick = true, chooserName = '' }: Props) {
   const reduce = !!useReducedMotion()
+  const size = useNarrow() ? 'md' : 'lg'
   const best = offers.reduce((a, b) => (b.overall > a.overall ? b : a), offers[0]!)
   const big = isBigWalkout(best.overall)
   const isPresent = useIsPresent()
@@ -153,55 +155,57 @@ export function PackReveal({ offers, target, imageTemplate, onPick, jokers, onRe
   const spread = (i: number) => (i - (offers.length - 1) / 2) * 7
 
   return (
-    <motion.div className="fixed inset-0 z-40 flex flex-col items-center justify-center" exit={{ transition: { duration: 0.3 } }}>
-      <motion.div className="absolute inset-0 bg-slate-950/85 backdrop-blur-md"
+    <motion.div className="fixed inset-0 z-40 overflow-y-auto overscroll-contain" exit={{ transition: { duration: 0.3 } }}>
+      <motion.div className="fixed inset-0 bg-slate-950/85 backdrop-blur-md"
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.3 } }}
         onClick={() => { if (!allRevealed) skip() }} />
 
-      <motion.div className="relative z-10 mb-6 text-center" initial={{ opacity: 0, y: -10 }} animate={{ opacity: chosen ? 0 : 1, y: 0 }}>
-        <div className="text-sm font-bold uppercase tracking-[0.35em] text-white/60">{canPick ? 'Wähle deinen Spieler' : `${chooserName} wählt …`}</div>
-        <div className="text-4xl font-black uppercase tracking-tight text-gold">{targetLabel(target)}</div>
-      </motion.div>
+      <div className="relative z-10 flex min-h-full flex-col items-center justify-center px-3 py-6 sm:py-10">
+        <motion.div className="mb-6 text-center" initial={{ opacity: 0, y: -10 }} animate={{ opacity: chosen ? 0 : 1, y: 0 }}>
+          <div className="text-sm font-bold uppercase tracking-[0.2em] sm:tracking-[0.35em] text-white/60">{canPick ? 'Wähle deinen Spieler' : `${chooserName} wählt …`}</div>
+          <div className="text-3xl font-black uppercase tracking-tight text-gold sm:text-4xl">{targetLabel(target)}</div>
+        </motion.div>
 
-      <div className="relative z-10 flex flex-wrap items-end justify-center gap-4 px-4">
-        {display.map((p, i) => {
-          const isChosen = chosen === p.id
-          const other = chosen !== null && !isChosen
-          const faceDown = (flipRank.get(p.id) ?? 0) >= revealed
-          return (
-            <motion.div key={p.id} className="flex flex-col items-center gap-2"
-              initial={reduce ? { opacity: 0 } : { y: 320, opacity: 0, rotate: spread(i) }}
-              animate={other ? { y: 200, opacity: 0 } : { y: 0, opacity: walkStep >= 0 ? 0.35 : 1, rotate: 0, scale: isChosen ? 1.1 : 1 }}
-              transition={other ? { duration: 0.4 } : { delay: chosen ? 0 : i * FAN_STAGGER_S, type: 'spring', stiffness: 160, damping: 18 }}
-              whileHover={canPick && !faceDown && !chosen && !reduce ? { y: -14 } : undefined}
-            >
-              <PlayerCard
-                player={p} size="lg" faceDown={faceDown} imageUrl={imageUrl(imageTemplate, p.id)}
-                layoutId={`player-${p.id}`} onClick={canPick ? () => pick(p.id) : undefined}
-                highlight={isWalkout(best.overall) && allRevealed && !chosen && p.id === best.id}
-              />
-              <span className={`grid size-7 place-items-center rounded-md border border-white/25 text-sm font-bold text-white/70 transition-opacity ${faceDown || chosen || !canPick ? 'opacity-0' : ''}`}>{i + 1}</span>
-            </motion.div>
-          )
-        })}
-      </div>
+        <div className="flex flex-wrap items-end justify-center gap-3 sm:gap-4">
+          {display.map((p, i) => {
+            const isChosen = chosen === p.id
+            const other = chosen !== null && !isChosen
+            const faceDown = (flipRank.get(p.id) ?? 0) >= revealed
+            return (
+              <motion.div key={p.id} className="flex flex-col items-center gap-2"
+                initial={reduce ? { opacity: 0 } : { y: 320, opacity: 0, rotate: spread(i) }}
+                animate={other ? { y: 200, opacity: 0 } : { y: 0, opacity: walkStep >= 0 ? 0.35 : 1, rotate: 0, scale: isChosen ? 1.1 : 1 }}
+                transition={other ? { duration: 0.4 } : { delay: chosen ? 0 : i * FAN_STAGGER_S, type: 'spring', stiffness: 160, damping: 18 }}
+                whileHover={canPick && !faceDown && !chosen && !reduce ? { y: -14 } : undefined}
+              >
+                <PlayerCard
+                  player={p} size={size} faceDown={faceDown} imageUrl={imageUrl(imageTemplate, p.id)}
+                  layoutId={`player-${p.id}`} onClick={canPick ? () => pick(p.id) : undefined}
+                  highlight={isWalkout(best.overall) && allRevealed && !chosen && p.id === best.id}
+                />
+                <span className={`hidden size-7 place-items-center rounded-md border border-white/25 text-sm font-bold text-white/70 transition-opacity sm:grid ${faceDown || chosen || !canPick ? 'opacity-0' : ''}`}>{i + 1}</span>
+              </motion.div>
+            )
+          })}
+        </div>
 
-      <div className="relative z-10 mt-6 h-12">
-        {!allRevealed && (
-          <button type="button" onClick={skip} className="rounded-xl border border-white/30 px-6 py-2 font-bold text-white/80 transition hover:bg-white/10">
-            Überspringen <span className="text-xs text-white/50">(Leertaste)</span>
-          </button>
-        )}
-        {canReroll && (
-          <button type="button" onClick={reroll} className="rounded-xl border-2 border-gold px-6 py-2 font-black uppercase text-gold transition hover:bg-gold/15">
-            🃏 Joker: neu ziehen ({jokers})
-          </button>
-        )}
+        <div className="mt-6 h-12">
+          {!allRevealed && (
+            <button type="button" onClick={skip} className="rounded-xl border border-white/30 px-6 py-2 font-bold text-white/80 transition hover:bg-white/10">
+              Überspringen <span className="hidden text-xs text-white/50 sm:inline">(Leertaste)</span>
+            </button>
+          )}
+          {canReroll && (
+            <button type="button" onClick={reroll} className="rounded-xl border-2 border-gold px-6 py-2 font-black uppercase text-gold transition hover:bg-gold/15">
+              🃏 Joker: neu ziehen ({jokers})
+            </button>
+          )}
+        </div>
       </div>
 
       <AnimatePresence mode="wait">
         {walkStep >= 0 && (
-          <motion.div key={walkStep} className="pointer-events-none absolute inset-0 z-20 grid place-items-center"
+          <motion.div key={walkStep} className="pointer-events-none fixed inset-0 z-20 grid place-items-center"
             initial={{ opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.15 }} transition={{ duration: 0.3 }}>
             {walkSteps[walkStep]!.img && !walkImgFailed.has(walkStep) ? (
               <img src={walkSteps[walkStep]!.img!} alt={walkSteps[walkStep]!.text} referrerPolicy="no-referrer" draggable={false}
@@ -217,7 +221,7 @@ export function PackReveal({ offers, target, imageTemplate, onPick, jokers, onRe
       </AnimatePresence>
       <AnimatePresence>
         {flash && (
-          <motion.div className="pointer-events-none absolute inset-0 z-30 bg-white"
+          <motion.div className="pointer-events-none fixed inset-0 z-30 bg-white"
             initial={{ opacity: 0 }} animate={{ opacity: [0, 0.8, 0] }} exit={{ opacity: 0 }} transition={{ duration: 0.45 }} />
         )}
       </AnimatePresence>

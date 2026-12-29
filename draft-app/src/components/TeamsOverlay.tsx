@@ -23,7 +23,7 @@ export function TeamsOverlay({ state, dataset, byId, tab, onTab, onClose, meId }
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}
-      className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/95 backdrop-blur" role="dialog" aria-label="Teams">
+      className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden bg-slate-950/95 backdrop-blur" role="dialog" aria-label="Teams">
       <div className="mx-auto max-w-7xl px-4 py-6">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-2xl font-black uppercase tracking-tight text-gold">Teams</h2>
