@@ -39,6 +39,12 @@ npm run lint
 npm run build
 ```
 
+## Online stellen (GitHub Pages)
+
+Einmalig in GitHub unter *Settings → Pages → Build and deployment → Source* „GitHub Actions“ wählen. Danach deployt jeder Push auf `master` automatisch nach `https://marcschloemmer.github.io/fifa/`.
+
+`raw-data/` wird nie veröffentlicht (gitignored), nur `public/data/*.json`.
+
 ## Hinweis
 
 Spielerdaten und Bilder gehören EA. Nur privat nutzen, nicht öffentlich hosten.
