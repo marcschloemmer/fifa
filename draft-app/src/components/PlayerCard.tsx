@@ -21,7 +21,7 @@ interface Props {
 
 const DIMS: Record<CardSize, { w: string; ovr: string; pos: string; name: string; stat: string; meta: string; logo: string }> = {
   sm: { w: 'w-[clamp(54px,15.5vw,76px)]', ovr: 'text-sm sm:text-lg', pos: 'text-[7px] sm:text-[9px]', name: 'text-[8px] sm:text-[10px]', stat: '', meta: '', logo: 'w-2.5 sm:w-3.5' },
-  md: { w: 'w-[150px]', ovr: 'text-3xl', pos: 'text-xs', name: 'text-sm', stat: 'text-[10px]', meta: 'text-[9px]', logo: 'w-5' },
+  md: { w: 'w-[150px]', ovr: 'text-3xl', pos: 'text-xs', name: 'text-sm', stat: 'text-[10px]', meta: 'text-[9px]', logo: 'w-3.5' },
   lg: { w: 'w-[210px]', ovr: 'text-5xl', pos: 'text-sm', name: 'text-lg', stat: 'text-xs', meta: 'text-[11px]', logo: 'w-7' },
 }
 
