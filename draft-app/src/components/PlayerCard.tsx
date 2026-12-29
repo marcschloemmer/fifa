@@ -22,7 +22,7 @@ interface Props {
 const DIMS: Record<CardSize, { w: string; ovr: string; pos: string; name: string; stat: string; meta: string; logo: string }> = {
   sm: { w: 'w-[clamp(54px,15.5vw,76px)]', ovr: 'text-sm sm:text-lg', pos: 'text-[7px] sm:text-[9px]', name: 'text-[8px] sm:text-[10px]', stat: '', meta: '', logo: 'w-2.5 sm:w-3.5' },
   md: { w: 'w-[150px]', ovr: 'text-3xl', pos: 'text-xs', name: 'text-sm', stat: 'text-[10px]', meta: 'text-[9px]', logo: 'w-3.5' },
-  lg: { w: 'w-[210px]', ovr: 'text-5xl', pos: 'text-sm', name: 'text-lg', stat: 'text-xs', meta: 'text-[11px]', logo: 'w-7' },
+  lg: { w: 'w-[210px]', ovr: 'text-5xl', pos: 'text-sm', name: 'text-lg', stat: 'text-xs', meta: 'text-[11px]', logo: 'w-5.5' },
 }
 
 function statRows(p: Player): [string, number][] {
@@ -44,6 +44,11 @@ function Badge({ url, title, className }: { url: string | null; title: string; c
     <img src={url} alt={title} title={title} loading="lazy" crossOrigin="anonymous" referrerPolicy="no-referrer" draggable={false}
       className={`mt-1 object-contain drop-shadow ${className}`} onError={() => setFailed(true)} />
   )
+}
+
+function StarStat({ label, title, value }: { label: string; title: string; value: number | null }) {
+  if (value === null) return null
+  return <span title={`${title}: ${value} von 5`}>{value}★ <span className="opacity-70">{label}</span></span>
 }
 
 function CardBack({ visible }: { visible: boolean }) {
@@ -88,8 +93,11 @@ export function PlayerCard({ player, size, imageUrl = null, faceDown = false, on
             <div className="z-10 flex w-[30%] flex-col items-center leading-none">
               <span className={`${d.ovr} font-black tabular-nums`}>{player.overall}</span>
               <span className={`${d.pos} mt-0.5 font-bold uppercase${offPos ? ' text-red-700' : ''}`} title={offPos ? 'Nicht auf Stammposition' : undefined}>{shownPos}</span>
-              {!small && <Badge url={flagUrl} title={player.nation} className={`${d.logo} rounded-sm`} />}
-              <Badge url={clubUrl} title={player.club} className={d.logo} />
+              {/* md: nebeneinander, sonst ragen die Logos in die Namenszeile */}
+              <div className={size === 'md' ? 'flex items-center gap-1' : 'contents'}>
+                {!small && <Badge url={flagUrl} title={player.nation} className={`${d.logo} rounded-sm`} />}
+                <Badge url={clubUrl} title={player.club} className={d.logo} />
+              </div>
             </div>
             <div className="absolute inset-y-0 right-0 flex w-[78%] items-end justify-center">
               <PlayerImage src={imageUrl} alt={player.name} className="h-full w-full drop-shadow-[0_4px_6px_rgba(0,0,0,.45)]" />
@@ -98,6 +106,10 @@ export function PlayerCard({ player, size, imageUrl = null, faceDown = false, on
           <div className={`relative z-10 mt-1 truncate border-t border-current/30 pt-1 text-center font-black uppercase ${d.name}`}>{player.name}</div>
           {!small && (
             <>
+              <div className={`relative z-10 mt-0.5 flex justify-center gap-3 font-bold tabular-nums ${d.stat}`}>
+                <StarStat label="SM" title="Skill Moves" value={player.skillMoves} />
+                <StarStat label="WF" title="Weak Foot" value={player.weakFoot} />
+              </div>
               <div className={`relative z-10 mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 px-1 font-bold tabular-nums ${d.stat}`}>
                 {stats.map(([k, v]) => (
                   <div key={k} className="flex justify-between"><span>{v}</span><span className="opacity-70">{k}</span></div>
