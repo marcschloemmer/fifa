@@ -13,6 +13,8 @@ import type { DrawItem } from './components/Draw.tsx'
 import { firebaseStore } from './net/firebaseStore.ts'
 import { parseHash } from './net/room.ts'
 import { DraftHeader } from './components/DraftHeader.tsx'
+import { TeamsOverlay } from './components/TeamsOverlay.tsx'
+import { currentParticipantIndex } from './draft/engine.ts'
 import { Toast } from './components/Toast.tsx'
 import { TurnIntro } from './components/TurnIntro.tsx'
 import { FinishScreen } from './screens/FinishScreen.tsx'
@@ -55,6 +57,7 @@ function DraftView({ api, online }: { api: DraftApi; online?: OnlineInfo }) {
   if (inLobby && !lobbySeen) setLobbySeen(true)
   if (online && lobbySeen && state && draw === null) setDraw(state.participants.map((p) => ({ id: p.id, name: p.name })))
   const drawing = Array.isArray(draw)
+  const [teamsTab, setTeamsTab] = useState<number | null>(null)
 
   const copy = (text: string, okMessage: string) => {
     navigator.clipboard.writeText(text).then(() => api.notify(okMessage), () => api.notify('Kopieren nicht möglich – Zwischenablage blockiert'))
@@ -113,12 +116,14 @@ function DraftView({ api, online }: { api: DraftApi; online?: OnlineInfo }) {
   }
 
   const showHeader = state && dataset && state.phase !== 'finished' && !(online && inLobby)
+  const meId = online && online.mySeat !== null ? `p${online.mySeat + 1}` : null
   const spectator = !!online?.room && online.mySeat === null && state !== null
   return (
     <LogoContext value={logos}>
     <div className={BG}>
       {showHeader && (
         <DraftHeader state={state} editionLabel={dataset.label} canUndo={api.canUndo ?? (session?.past.length ?? 0) > 0} onUndo={api.undo}
+          meId={meId} onShowTeam={setTeamsTab} onShowTeams={() => setTeamsTab(currentParticipantIndex(state))}
           onlineLabel={online ? `Online · Raum ${online.roomId}` : undefined}
           onCopyLink={online ? () => copy(online.link, 'Link kopiert – jetzt in Teams schicken') : undefined} />
       )}
@@ -127,6 +132,12 @@ function DraftView({ api, online }: { api: DraftApi; online?: OnlineInfo }) {
           Alle Plätze sind belegt. Zuschauen ist möglich.
         </div>
       )}
+      <AnimatePresence>
+        {showHeader && teamsTab !== null && (
+          <TeamsOverlay key="teams" state={state} dataset={dataset} byId={api.playersById} tab={teamsTab} onTab={setTeamsTab}
+            onClose={() => setTeamsTab(null)} meId={meId} />
+        )}
+      </AnimatePresence>
       <AnimatePresence mode="wait">
         <Fade key={screen.id}>{screen.node}</Fade>
       </AnimatePresence>
